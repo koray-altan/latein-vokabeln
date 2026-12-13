@@ -3,7 +3,7 @@
 // de: alle erlaubten Bedeutungen. Eine richtige reicht.
 const LEKTIONEN = [
   {
-    id: "beispiel",
+    id: "beispiel", kurz: "Test",
     titel: "Beispiel (Test)",
     vokabeln: [
       { la: "amicus, amici m.", de: ["Freund"] },

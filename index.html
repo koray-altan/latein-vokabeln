@@ -48,6 +48,11 @@
   .zeile:last-child { border-bottom:0; }
   .gross { font-size:44px; font-weight:700; text-align:center; margin:6px 0; }
   h2 { font-size:18px; margin:0 0 8px; }
+  .reiter { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 12px; margin:0 -16px 4px; padding-left:16px; padding-right:16px; scrollbar-width:none; }
+  .reiter::-webkit-scrollbar { display:none; }
+  .reiter button { flex:none; border:2px solid var(--rot); background:#fff; color:var(--rot); border-radius:20px; padding:8px 16px; font-size:15px; font-weight:600; }
+  .reiter button.aktiv { background:var(--rot); color:#fff; }
+  details.liste summary { cursor:pointer; color:var(--rot); font-weight:600; padding:6px 0; }
   .versteckt { display:none !important; }
 </style>
 </head>
@@ -61,10 +66,8 @@
 
   <!-- Startseite -->
   <section id="start">
-    <div class="karte">
-      <h2>Welche Lektionen?</h2>
-      <div id="lektionsliste"></div>
-    </div>
+    <nav class="reiter" id="reiter"></nav>
+    <div id="reiterInhalt"></div>
     <button class="knopf" id="losAlle" onclick="starte('alle')">Abfrage starten</button>
     <button class="knopf zweit" id="losSchwer" onclick="starte('schwer')">Nur schwierige Wörter</button>
     <p class="klein" style="text-align:center;margin-top:14px">Latein → Deutsch. Eine richtige Bedeutung reicht.</p>
@@ -127,7 +130,7 @@
 // ---------- Speicher ----------
 const SCHLUESSEL = "latein-vokabeln-v1";
 let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null") ||
-  { woerter:{}, verlauf:[], auswahl:[] };
+  { woerter:{}, verlauf:[] };
 // woerter[key] = { box:0-5, richtig:n, falsch:n, zuletzt:ts }
 function speichern(){ localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
 const key = (lek, v) => lek.id + "|" + v.la;
@@ -185,28 +188,48 @@ function anteilGelernt(lek){
   const g = lek.vokabeln.filter(v => stat(key(lek,v)).box >= GELERNT).length;
   return { n, g, p: n ? Math.round(100*g/n) : 0 };
 }
+// Reiter: "gemischt" oder eine Lektions-ID
 function baueStart(){
-  const liste = document.getElementById("lektionsliste");
-  if(!daten.auswahl.length && LEKTIONEN.length) daten.auswahl=[LEKTIONEN[LEKTIONEN.length-1].id];
-  liste.innerHTML = LEKTIONEN.map(l => {
-    const a = anteilGelernt(l);
-    return `<div class="lektion">
-      <input type="checkbox" id="cb_${l.id}" ${daten.auswahl.includes(l.id)?"checked":""} onchange="auswahlGeaendert()">
-      <label for="cb_${l.id}"><div class="name">${l.titel}</div>
-        <div class="klein">${a.n} Wörter, ${a.g} gelernt</div>
-        <div class="balken"><div style="width:${a.p}%"></div></div></label></div>`;
-  }).join("");
-  auswahlGeaendert();
-}
-function auswahlGeaendert(){
-  daten.auswahl = LEKTIONEN.filter(l => document.getElementById("cb_"+l.id)?.checked).map(l=>l.id);
+  if(!daten.reiter || (daten.reiter!=="gemischt" && !LEKTIONEN.some(l=>l.id===daten.reiter)))
+    daten.reiter = LEKTIONEN.length ? LEKTIONEN[LEKTIONEN.length-1].id : "gemischt";
+  if(!daten.gemischt) daten.gemischt = LEKTIONEN.map(l=>l.id);
+  document.getElementById("reiter").innerHTML =
+    LEKTIONEN.map(l => `<button class="${daten.reiter===l.id?"aktiv":""}" onclick="waehleReiter('${l.id}')">${l.kurz||l.titel}</button>`).join("")
+    + `<button class="${daten.reiter==="gemischt"?"aktiv":""}" onclick="waehleReiter('gemischt')">Gemischt</button>`;
+  const inhalt = document.getElementById("reiterInhalt");
+  if(daten.reiter === "gemischt"){
+    inhalt.innerHTML = `<div class="karte"><h2>Alle Lektionen gemischt</h2>
+      <p class="klein">Häkchen weg = Lektion bleibt draußen.</p>` +
+      LEKTIONEN.map(l => { const a = anteilGelernt(l);
+        return `<div class="lektion"><input type="checkbox" id="cb_${l.id}" ${daten.gemischt.includes(l.id)?"checked":""} onchange="gemischtGeaendert()">
+          <label for="cb_${l.id}"><div class="name">${l.titel}</div><div class="klein">${a.n} Wörter, ${a.g} gelernt</div>
+          <div class="balken"><div style="width:${a.p}%"></div></div></label></div>`; }).join("") + `</div>`;
+  } else {
+    const l = LEKTIONEN.find(x => x.id===daten.reiter), a = anteilGelernt(l);
+    inhalt.innerHTML = `<div class="karte"><h2>${l.titel}</h2>
+      <div class="klein">${a.n} Wörter, ${a.g} gelernt (${a.p} %)</div>
+      <div class="balken"><div style="width:${a.p}%"></div></div>
+      <details class="liste" style="margin-top:12px"><summary>Vokabelliste ansehen</summary>` +
+      l.vokabeln.map(v => { const b = stat(key(l,v)).box;
+        return `<div class="zeile"><span style="font-family:Georgia,serif">${v.la}</span><span style="text-align:right">${v.de.join(", ")} ${b>=GELERNT?"✓":""}</span></div>`; }).join("") +
+      `</details></div>`;
+  }
+  aktualisiereKnoepfe();
   speichern();
-  const leer = !daten.auswahl.length;
-  document.getElementById("losAlle").disabled = leer;
-  document.getElementById("losSchwer").disabled = leer || !gewaehlteVokabeln().some(x => stat(x.k).box < GELERNT);
+}
+function waehleReiter(id){ daten.reiter = id; baueStart(); }
+function gemischtGeaendert(){
+  daten.gemischt = LEKTIONEN.filter(l => document.getElementById("cb_"+l.id)?.checked).map(l=>l.id);
+  speichern(); aktualisiereKnoepfe();
+}
+function aktualisiereKnoepfe(){
+  const pool = gewaehlteVokabeln();
+  document.getElementById("losAlle").disabled = !pool.length;
+  document.getElementById("losSchwer").disabled = !pool.some(x => stat(x.k).box < GELERNT);
 }
 function gewaehlteVokabeln(){
-  return LEKTIONEN.filter(l => daten.auswahl.includes(l.id))
+  const ids = daten.reiter==="gemischt" ? daten.gemischt : [daten.reiter];
+  return LEKTIONEN.filter(l => ids.includes(l.id))
     .flatMap(l => l.vokabeln.map(v => ({ lek:l, v, k:key(l,v) })));
 }
 
