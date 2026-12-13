@@ -79,6 +79,22 @@
     </div>
   </section>
 
+  <!-- Admin -->
+  <section id="admin" class="versteckt">
+    <p class="klein" id="adminAktiv" style="text-align:center"></p>
+    <div class="karte">
+      <h2>Überblick</h2>
+      <div class="zeile"><span>Wörter gelernt</span><b id="adGelernt"></b></div>
+      <div class="zeile"><span>Abfragen letzte 7 Tage</span><b id="adWoche"></b></div>
+      <div class="zeile"><span>Lernzeit letzte 7 Tage</span><b id="adZeit"></b></div>
+      <div class="zeile"><span>Trefferquote letzte 7 Tage</span><b id="adQuote"></b></div>
+      <div class="zeile"><span>Lerntage letzte 14 Tage</span><b id="adTage"></b></div>
+    </div>
+    <div id="adminFortschritt"></div>
+    <button class="knopf" onclick="adminLaden()">Aktualisieren</button>
+    <button class="link" onclick="abmelden()">Abmelden</button>
+  </section>
+
   <!-- Startseite -->
   <section id="start">
     <nav class="reiter" id="reiter"></nav>
@@ -156,8 +172,10 @@ const leer = () => ({ woerter:{}, verlauf:[] });
 let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null") || leer();
 let syncTimer = null, syncStatus = "";
 // woerter[key] = { box:0-5, richtig:n, falsch:n, zuletzt:ts }
-function speichernLokal(){ localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
+const istAdmin = () => localStorage.getItem("latein-rolle") === "admin";
+function speichernLokal(){ if(istAdmin()) return; localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
 function speichern(){
+  if(istAdmin()) return;
   daten.geaendert = Date.now();
   speichernLokal();
   clearTimeout(syncTimer); syncTimer = setTimeout(hochladen, 15000);
@@ -169,7 +187,7 @@ function api(pfad, opt = {}){
 }
 function hochladen(){
   clearTimeout(syncTimer); syncTimer = null;
-  if(!localStorage.getItem(TOKEN)) return Promise.resolve();
+  if(!localStorage.getItem(TOKEN) || istAdmin()) return Promise.resolve();
   return api("/stand", { method:"PUT", body:JSON.stringify(daten), keepalive:true })
     .then(r => { syncStatus = r.ok ? "gesichert" : "Sicherung fehlgeschlagen"; if(r.ok){ daten.gesichert = Date.now(); speichernLokal(); } })
     .catch(() => { syncStatus = "offline, wird später gesichert"; });
@@ -185,6 +203,7 @@ async function abgleichen(){
 document.addEventListener("visibilitychange", () => { if(document.hidden && syncTimer) hochladen(); });
 
 function zeigeLogin(){
+  document.querySelector("header h1").textContent = "Latein Vokabeln";
   localStorage.removeItem(TOKEN);
   zeige("login");
   document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
@@ -198,8 +217,9 @@ async function anmelden(){
     const j = await r.json();
     if(!r.ok) throw new Error(j.fehler || "Anmeldung fehlgeschlagen.");
     localStorage.setItem(TOKEN, j.token); localStorage.setItem("latein-name", j.name);
+    localStorage.setItem("latein-rolle", j.rolle || "schueler");
     document.getElementById("loginPw").value = "";
-    zeige("start"); await abgleichen();
+    if(istAdmin()) adminLaden(); else { zeige("start"); await abgleichen(); }
   } catch(e){
     f.innerHTML = `<div class="rm falsch">${e.message.includes("fetch") ? "Keine Verbindung." : e.message}</div>`;
   } finally { btn.disabled = false; }
@@ -207,7 +227,7 @@ async function anmelden(){
 async function abmelden(){
   if(!confirm("Wirklich abmelden?")) return;
   await hochladen();
-  localStorage.removeItem(SCHLUESSEL); localStorage.removeItem("latein-name");
+  localStorage.removeItem(SCHLUESSEL); localStorage.removeItem("latein-name"); localStorage.removeItem("latein-rolle");
   daten = leer(); zeigeLogin();
 }
 const key = (lek, v) => lek.id + "|" + v.la;
@@ -286,7 +306,7 @@ function pruefe(eingabe, vok){
 
 // ---------- Startseite ----------
 function zeige(id){
-  for(const s of ["login","start","abfrage","ergebnis","fortschritt"])
+  for(const s of ["login","admin","start","abfrage","ergebnis","fortschritt"])
     document.getElementById(s).classList.toggle("versteckt", s!==id);
   document.getElementById("btnStart").classList.toggle("versteckt", id==="start");
   document.getElementById("btnFortschritt").classList.toggle("versteckt", id==="fortschritt");
@@ -480,7 +500,39 @@ function teilen(){
 // Browser bitten, die Daten nie automatisch zu löschen
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
-if(localStorage.getItem(TOKEN)){ zeige("start"); abgleichen(); } else zeigeLogin();
+async function adminLaden(){
+  zeige("admin");
+  document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
+  document.querySelector("header h1").textContent = "Teomans Fortschritt";
+  const ak = document.getElementById("adminAktiv");
+  ak.textContent = "Lade …";
+  try {
+    const c = await (await api("/stand", { cache:"no-store" })).json();
+    daten = c || leer();
+  } catch(e){ if(e.message!=="login") ak.textContent = "Keine Verbindung."; return; }
+  const jetzt = Date.now(), woche = daten.verlauf.filter(v => jetzt - v.zeit < 7*864e5);
+  const alle = LEKTIONEN.flatMap(l => l.vokabeln.map(v => stat(key(l,v))));
+  const r = woche.reduce((a,v)=>a+v.richtig,0), n = woche.reduce((a,v)=>a+v.gesamt,0);
+  const tage = new Set(daten.verlauf.filter(v => jetzt - v.zeit < 14*864e5).map(v => new Date(v.zeit).toDateString())).size;
+  ak.textContent = "Zuletzt aktiv: " + (daten.geaendert ? datum(daten.geaendert) : "noch nie");
+  document.getElementById("adGelernt").textContent = alle.filter(s => s.box >= GELERNT).length + " von " + alle.length;
+  document.getElementById("adWoche").textContent = woche.length;
+  document.getElementById("adZeit").textContent = Math.round(woche.reduce((a,v)=>a+(v.dauer||0),0)/60) + " Min.";
+  document.getElementById("adQuote").textContent = n ? Math.round(100*r/n) + " %" : "–";
+  document.getElementById("adTage").textContent = tage;
+  // Lektionen, Verlauf und schwere Wörter aus der Fortschrittsseite wiederverwenden
+  zeigeFortschritt();
+  const fs = document.getElementById("fortschritt");
+  const ziel = document.getElementById("adminFortschritt");
+  ziel.innerHTML = "";
+  fs.querySelectorAll(".karte").forEach(k => { if(k.id !== "sicherungKarte") ziel.appendChild(k.cloneNode(true)); });
+  zeige("admin");
+  document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
+}
+
+if(!localStorage.getItem(TOKEN)) zeigeLogin();
+else if(istAdmin()) adminLaden();
+else { zeige("start"); abgleichen(); }
 </script>
 </body>
 </html>
