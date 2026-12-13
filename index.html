@@ -425,8 +425,7 @@ async function codeEingeben(){
 }
 async function lehrerAnsicht(){
   document.querySelector("header h1").textContent = "Fortschritt (Ansicht)";
-  document.getElementById("btnStart").remove();
-  document.getElementById("btnFortschritt").remove();
+  document.querySelector("header").querySelectorAll("button").forEach(b => b.style.display = "none");
   for(const id of ["sicherungKarte","btnTeilen"]) document.getElementById(id).classList.add("versteckt");
   document.querySelector("#fortschritt > button.zweit").classList.add("versteckt");
   try {
