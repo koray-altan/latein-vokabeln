@@ -79,6 +79,7 @@
       <div class="zaehler" id="zaehler"></div>
       <div class="balken"><div id="rundenBalken" style="width:0"></div></div>
       <div class="wort" id="wort"></div>
+      <div class="zaehler" id="info" style="font-family:Georgia,serif;font-size:16px"></div>
       <form id="formular" onsubmit="event.preventDefault(); weiter();">
         <input id="antwort" type="text" placeholder="Deutsche Bedeutung"
           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
@@ -176,22 +177,55 @@ const stat = k => daten.woerter[k] || (daten.woerter[k] = { box:0, richtig:0, fa
 const GELERNT = 3;
 
 // ---------- Antwort prüfen ----------
+const PRON = "(?:ich|du|er|sie|es|wir|ihr)";
 function norm(s){
-  return s.toLowerCase()
+  return " " + s.toLowerCase()
     .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+    .replace(/\.\.\.|…/g," ")
+    .replace(/[()]/g,"")
     .replace(/[.,;:!?"'„“]/g," ")
-    .replace(/\s+/g," ").trim()
-    .replace(/^(der|die|das|ein|eine|einen|sich|zu|etw|etwas|jmd|jemand|jemanden|jemandem)\s+/g,"")
-    .replace(/^(der|die|das|ein|eine|sich|zu|etw|etwas|jmd|jemanden|jemandem)\s+/g,"");
+    .replace(/\s+/g," ") + " ";
 }
-function varianten(bed){
-  // "(sich) freuen" -> "sich freuen" und "freuen"; "Haus/Gebäude" -> beide
+function kern(s){
+  // Füllwörter raus, Artikel und Pronomen am Anfang weg
+  const roh = norm(s).trim();
+  let t = norm(s).replace(/ (jdn|jdm|jds|jemanden|jemandem|jemandes|jemand|etw|etwas|sich) /g," ")
+                 .replace(/ (jdn|jdm|jds|jemanden|jemandem|jemandes|jemand|etw|etwas|sich) /g," ").trim();
+  t = t.replace(new RegExp("^"+PRON+"(?:/"+PRON+")*\\s+(?=\\S)"),"");
+  t = t.replace(/^(der|die|das|den|dem|des|ein|eine|einen|einem|zu)\s+(?=\S)/,"");
+  return t.trim() || roh;   // z. B. "sich" allein bleibt stehen
+}
+function teile(s){
+  // an , und ; trennen, aber nicht innerhalb von Klammern
+  const out = []; let tiefe = 0, akt = "";
+  for(const ch of s){
+    if(ch==="(") tiefe++; if(ch===")") tiefe = Math.max(0,tiefe-1);
+    if((ch===","||ch===";") && tiefe===0){ out.push(akt); akt=""; } else akt += ch;
+  }
+  out.push(akt);
+  return out.map(x=>x.trim()).filter(Boolean);
+}
+function deText(vok){ return Array.isArray(vok.de) ? vok.de.join(", ") : vok.de; }
+function varianten(vok){
   const out = new Set();
-  bed.split("/").forEach(teil => {
-    out.add(norm(teil.replace(/[()]/g,"")));
-    out.add(norm(teil.replace(/\([^)]*\)/g,"")));
-  });
-  return [...out].filter(Boolean);
+  out.add(kern(deText(vok)));
+  for(let bed of teile(deText(vok))){
+    out.add(kern(bed));
+    bed = bed.replace(/\(\s*\+[^)]*\)/g," ").replace(/\([^)]*:[^)]*\)/g," ");   // (+ Akk.), (hier: ...)
+    for(let teil of bed.split(/\s\/\s/)){
+      teil = teil.trim();
+      const stuecke = (!/\s/.test(teil) && teil.includes("/")) ? teil.split("/") : [teil];
+      for(const st of stuecke){
+        out.add(kern(st.replace(/[()]/g,"")));          // mit Klammerinhalt
+        out.add(kern(st.replace(/\([^)]*\)/g," ")));    // ohne Klammerinhalt
+      }
+    }
+  }
+  // Füllwörter allein zählen nicht als Bedeutung
+  const nurFuell = /^(dass|hin|hinein|heraus|da|hier|dort)$/;
+  const alle = [...out].filter(x => x.length);
+  const gut = alle.filter(x => !nurFuell.test(x));
+  return gut.length ? gut : alle;
 }
 function abstand(a,b){
   const d = Array.from({length:a.length+1},(_,i)=>[i]);
@@ -201,10 +235,10 @@ function abstand(a,b){
   return d[a.length][b.length];
 }
 function pruefe(eingabe, vok){
-  const e = norm(eingabe);
+  const e = kern(eingabe);
   if(!e) return "falsch";
   let fast = false;
-  for(const bed of vok.de) for(const v of varianten(bed)){
+  for(const v of varianten(vok)){
     if(e === v) return "ok";
     const erlaubt = v.length >= 8 ? 2 : v.length >= 4 ? 1 : 0;
     if(abstand(e,v) <= erlaubt) fast = true;
@@ -229,7 +263,7 @@ function anteilGelernt(lek){
 // Reiter: "gemischt" oder eine Lektions-ID
 function baueStart(){
   if(!daten.reiter || (daten.reiter!=="gemischt" && !LEKTIONEN.some(l=>l.id===daten.reiter)))
-    daten.reiter = LEKTIONEN.length ? LEKTIONEN[LEKTIONEN.length-1].id : "gemischt";
+    daten.reiter = LEKTIONEN.length ? LEKTIONEN[0].id : "gemischt";
   if(!daten.gemischt) daten.gemischt = LEKTIONEN.map(l=>l.id);
   document.getElementById("reiter").innerHTML =
     LEKTIONEN.map(l => `<button class="${daten.reiter===l.id?"aktiv":""}" onclick="waehleReiter('${l.id}')">${l.kurz||l.titel}</button>`).join("")
@@ -249,7 +283,7 @@ function baueStart(){
       <div class="balken"><div style="width:${a.p}%"></div></div>
       <details class="liste" style="margin-top:12px"><summary>Vokabelliste ansehen</summary>` +
       l.vokabeln.map(v => { const b = stat(key(l,v)).box;
-        return `<div class="zeile"><span style="font-family:Georgia,serif">${v.la}</span><span style="text-align:right">${v.de.join(", ")} ${b>=GELERNT?"✓":""}</span></div>`; }).join("") +
+        return `<div class="zeile"><span style="font-family:Georgia,serif">${v.la}${v.info?` <span class="klein">${v.info}</span>`:""}</span><span style="text-align:right">${deText(v)} ${b>=GELERNT?"✓":""}</span></div>`; }).join("") +
       `</details></div>`;
   }
   aktualisiereKnoepfe();
@@ -294,6 +328,7 @@ function naechstes(){
   runde.aktuell = runde.warteschlange.shift();
   runde.geprueft = false;
   document.getElementById("wort").textContent = runde.aktuell.v.la;
+  document.getElementById("info").textContent = runde.aktuell.v.info || "";
   document.getElementById("zaehler").textContent = `${runde.erledigt} von ${runde.gesamt} geschafft`;
   document.getElementById("rundenBalken").style.width = (100*runde.erledigt/runde.gesamt)+"%";
   const inp = document.getElementById("antwort");
@@ -322,7 +357,7 @@ function weiter(){
     runde.warteschlange.splice(pos, 0, x);
   }
   speichern();
-  const alle = x.v.de.join(", ");
+  const alle = deText(x.v);
   const rm = document.getElementById("rueckmeldung");
   if(erg==="ok") rm.innerHTML = `<div class="rm ok">✓ Richtig! <span class="klein">${alle}</span></div>`;
   else if(erg==="fast") rm.innerHTML = `<div class="rm fast">✓ Fast richtig, kleiner Tippfehler. Richtig: <b>${alle}</b></div>`;
@@ -365,7 +400,7 @@ function fertig(){
   document.getElementById("fehlerKarte").classList.toggle("versteckt", !fl.length);
   document.getElementById("btnFehlerUeben").classList.toggle("versteckt", !fl.length);
   document.getElementById("fehlerListe").innerHTML = fl.map(x =>
-    `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span>${x.v.de.join(", ")}</span></div>`).join("");
+    `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span>${deText(x.v)}</span></div>`).join("");
   zeige("ergebnis");
 }
 
