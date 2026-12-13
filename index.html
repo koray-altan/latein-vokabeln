@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a1f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Latein">
+<title>Latein Vokabeln</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --rot:#7a1f1f; --gruen:#1f7a3a; --hell:#faf6ef; --rand:#e4dccd; --text:#2a2420; --grau:#7d7268; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--hell); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  body { padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { background:var(--rot); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:20px; margin:0; flex:1; font-family:Georgia,serif; letter-spacing:.5px; }
+  header button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:10px; padding:8px 12px; font-size:15px; }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  .karte { background:#fff; border:1px solid var(--rand); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .lektion { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rand); }
+  .lektion:last-child { border-bottom:0; }
+  .lektion input { width:24px; height:24px; accent-color:var(--rot); flex:none; }
+  .lektion label { flex:1; }
+  .lektion .name { font-weight:600; }
+  .balken { height:8px; background:#eee5d6; border-radius:4px; overflow:hidden; margin-top:6px; }
+  .balken > div { height:100%; background:var(--gruen); }
+  .klein { font-size:13px; color:var(--grau); }
+  .knopf { display:block; width:100%; border:0; border-radius:14px; padding:16px; font-size:18px; font-weight:600;
+    background:var(--rot); color:#fff; margin-top:10px; }
+  .knopf.zweit { background:#fff; color:var(--rot); border:2px solid var(--rot); }
+  .knopf:disabled { opacity:.4; }
+  .wort { font-family:Georgia,serif; font-size:30px; text-align:center; margin:18px 0 6px; word-break:break-word; }
+  .zaehler { text-align:center; color:var(--grau); font-size:14px; }
+  #antwort { width:100%; font-size:20px; padding:14px; border:2px solid var(--rand); border-radius:12px; margin-top:16px; outline:none; }
+  #antwort:focus { border-color:var(--rot); }
+  .rm { padding:14px; border-radius:12px; margin-top:12px; font-size:17px; }
+  .rm.ok { background:#e3f3e7; color:var(--gruen); }
+  .rm.fast { background:#fff4d6; color:#8a6400; }
+  .rm.falsch { background:#f8e1e1; color:var(--rot); }
+  .link { background:none; border:0; color:var(--grau); text-decoration:underline; font-size:14px; margin-top:8px; padding:6px 0; }
+  .zeile { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--rand); gap:10px; }
+  .zeile:last-child { border-bottom:0; }
+  .gross { font-size:44px; font-weight:700; text-align:center; margin:6px 0; }
+  h2 { font-size:18px; margin:0 0 8px; }
+  .versteckt { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Latein Vokabeln</h1>
+  <button id="btnStart" class="versteckt" onclick="zeige('start')">Lektionen</button>
+  <button id="btnFortschritt" onclick="zeigeFortschritt()">Fortschritt</button>
+</header>
+<main>
+
+  <!-- Startseite -->
+  <section id="start">
+    <div class="karte">
+      <h2>Welche Lektionen?</h2>
+      <div id="lektionsliste"></div>
+    </div>
+    <button class="knopf" id="losAlle" onclick="starte('alle')">Abfrage starten</button>
+    <button class="knopf zweit" id="losSchwer" onclick="starte('schwer')">Nur schwierige Wörter</button>
+    <p class="klein" style="text-align:center;margin-top:14px">Latein → Deutsch. Eine richtige Bedeutung reicht.</p>
+  </section>
+
+  <!-- Abfrage -->
+  <section id="abfrage" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="zaehler"></div>
+      <div class="balken"><div id="rundenBalken" style="width:0"></div></div>
+      <div class="wort" id="wort"></div>
+      <form id="formular" onsubmit="event.preventDefault(); weiter();">
+        <input id="antwort" type="text" placeholder="Deutsche Bedeutung"
+          autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <div id="rueckmeldung"></div>
+        <button class="knopf" id="btnPruefen" type="submit">Prüfen</button>
+      </form>
+      <button class="link versteckt" id="btnDochRichtig" onclick="dochRichtig()">Meine Antwort war doch richtig</button>
+      <button class="link" onclick="beenden()">Abfrage beenden</button>
+    </div>
+  </section>
+
+  <!-- Ergebnis -->
+  <section id="ergebnis" class="versteckt">
+    <div class="karte">
+      <h2 style="text-align:center">Geschafft!</h2>
+      <div class="gross" id="quote"></div>
+      <div class="zaehler" id="ergebnisText"></div>
+    </div>
+    <div class="karte" id="fehlerKarte">
+      <h2>Diese Wörter üben</h2>
+      <div id="fehlerListe"></div>
+    </div>
+    <button class="knopf" onclick="starte('fehler')" id="btnFehlerUeben">Nur diese nochmal</button>
+    <button class="knopf zweit" onclick="zeige('start')">Zurück zu den Lektionen</button>
+  </section>
+
+  <!-- Fortschritt -->
+  <section id="fortschritt" class="versteckt">
+    <div class="karte">
+      <h2>Stand je Lektion</h2>
+      <div id="fsLektionen"></div>
+      <p class="klein">Gelernt heißt: mindestens 3-mal hintereinander richtig.</p>
+    </div>
+    <div class="karte">
+      <h2>Letzte Abfragen</h2>
+      <div id="fsVerlauf"></div>
+    </div>
+    <div class="karte">
+      <h2>Am häufigsten falsch</h2>
+      <div id="fsSchwer"></div>
+    </div>
+    <button class="knopf" onclick="teilen()">Fortschritt an Koray schicken</button>
+    <button class="knopf zweit" onclick="zeige('start')">Zurück</button>
+  </section>
+
+</main>
+<script src="vokabeln.js"></script>
+<script>
+// ---------- Speicher ----------
+const SCHLUESSEL = "latein-vokabeln-v1";
+let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null") ||
+  { woerter:{}, verlauf:[], auswahl:[] };
+// woerter[key] = { box:0-5, richtig:n, falsch:n, zuletzt:ts }
+function speichern(){ localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
+const key = (lek, v) => lek.id + "|" + v.la;
+const stat = k => daten.woerter[k] || (daten.woerter[k] = { box:0, richtig:0, falsch:0, zuletzt:0 });
+const GELERNT = 3;
+
+// ---------- Antwort prüfen ----------
+function norm(s){
+  return s.toLowerCase()
+    .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+    .replace(/[.,;:!?"'„“]/g," ")
+    .replace(/\s+/g," ").trim()
+    .replace(/^(der|die|das|ein|eine|einen|sich|zu|etw|etwas|jmd|jemand|jemanden|jemandem)\s+/g,"")
+    .replace(/^(der|die|das|ein|eine|sich|zu|etw|etwas|jmd|jemanden|jemandem)\s+/g,"");
+}
+function varianten(bed){
+  // "(sich) freuen" -> "sich freuen" und "freuen"; "Haus/Gebäude" -> beide
+  const out = new Set();
+  bed.split("/").forEach(teil => {
+    out.add(norm(teil.replace(/[()]/g,"")));
+    out.add(norm(teil.replace(/\([^)]*\)/g,"")));
+  });
+  return [...out].filter(Boolean);
+}
+function abstand(a,b){
+  const d = Array.from({length:a.length+1},(_,i)=>[i]);
+  for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[a.length][b.length];
+}
+function pruefe(eingabe, vok){
+  const e = norm(eingabe);
+  if(!e) return "falsch";
+  let fast = false;
+  for(const bed of vok.de) for(const v of varianten(bed)){
+    if(e === v) return "ok";
+    const erlaubt = v.length >= 8 ? 2 : v.length >= 4 ? 1 : 0;
+    if(abstand(e,v) <= erlaubt) fast = true;
+  }
+  return fast ? "fast" : "falsch";
+}
+
+// ---------- Startseite ----------
+function zeige(id){
+  for(const s of ["start","abfrage","ergebnis","fortschritt"])
+    document.getElementById(s).classList.toggle("versteckt", s!==id);
+  document.getElementById("btnStart").classList.toggle("versteckt", id==="start");
+  document.getElementById("btnFortschritt").classList.toggle("versteckt", id==="fortschritt");
+  if(id==="start") baueStart();
+  window.scrollTo(0,0);
+}
+function anteilGelernt(lek){
+  const n = lek.vokabeln.length;
+  const g = lek.vokabeln.filter(v => stat(key(lek,v)).box >= GELERNT).length;
+  return { n, g, p: n ? Math.round(100*g/n) : 0 };
+}
+function baueStart(){
+  const liste = document.getElementById("lektionsliste");
+  if(!daten.auswahl.length && LEKTIONEN.length) daten.auswahl=[LEKTIONEN[LEKTIONEN.length-1].id];
+  liste.innerHTML = LEKTIONEN.map(l => {
+    const a = anteilGelernt(l);
+    return `<div class="lektion">
+      <input type="checkbox" id="cb_${l.id}" ${daten.auswahl.includes(l.id)?"checked":""} onchange="auswahlGeaendert()">
+      <label for="cb_${l.id}"><div class="name">${l.titel}</div>
+        <div class="klein">${a.n} Wörter, ${a.g} gelernt</div>
+        <div class="balken"><div style="width:${a.p}%"></div></div></label></div>`;
+  }).join("");
+  auswahlGeaendert();
+}
+function auswahlGeaendert(){
+  daten.auswahl = LEKTIONEN.filter(l => document.getElementById("cb_"+l.id)?.checked).map(l=>l.id);
+  speichern();
+  const leer = !daten.auswahl.length;
+  document.getElementById("losAlle").disabled = leer;
+  document.getElementById("losSchwer").disabled = leer || !gewaehlteVokabeln().some(x => stat(x.k).box < GELERNT);
+}
+function gewaehlteVokabeln(){
+  return LEKTIONEN.filter(l => daten.auswahl.includes(l.id))
+    .flatMap(l => l.vokabeln.map(v => ({ lek:l, v, k:key(l,v) })));
+}
+
+// ---------- Abfrage ----------
+let runde = null;
+function mische(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function starte(art){
+  let pool;
+  if(art==="fehler") pool = runde.fehlerListe.slice();
+  else {
+    pool = gewaehlteVokabeln();
+    if(art==="schwer") pool = pool.filter(x => stat(x.k).box < GELERNT);
+  }
+  if(!pool.length) return;
+  mische(pool);
+  runde = { warteschlange:pool, gesamt:pool.length, ersterVersuch:{}, fehlerListe:[], erledigt:0,
+            aktuell:null, geprueft:false, start:Date.now(),
+            lektionen:[...new Set(pool.map(x=>x.lek.titel))] };
+  zeige("abfrage");
+  naechstes();
+}
+function naechstes(){
+  if(!runde.warteschlange.length) return fertig();
+  runde.aktuell = runde.warteschlange.shift();
+  runde.geprueft = false;
+  document.getElementById("wort").textContent = runde.aktuell.v.la;
+  document.getElementById("zaehler").textContent = `${runde.erledigt} von ${runde.gesamt} geschafft`;
+  document.getElementById("rundenBalken").style.width = (100*runde.erledigt/runde.gesamt)+"%";
+  const inp = document.getElementById("antwort");
+  inp.value = ""; inp.readOnly = false; inp.focus();
+  document.getElementById("rueckmeldung").innerHTML = "";
+  document.getElementById("btnPruefen").textContent = "Prüfen";
+  document.getElementById("btnDochRichtig").classList.add("versteckt");
+}
+function weiter(){
+  if(runde.geprueft) return naechstes();
+  const inp = document.getElementById("antwort");
+  if(!inp.value.trim()) { inp.focus(); return; }
+  const x = runde.aktuell, s = stat(x.k);
+  const erg = pruefe(inp.value, x.v);
+  const richtig = erg !== "falsch";
+  const erster = !(x.k in runde.ersterVersuch);
+  if(erster) runde.ersterVersuch[x.k] = richtig;
+  s.zuletzt = Date.now();
+  if(richtig){
+    runde.erledigt++;
+    if(erster){ s.richtig++; s.box = Math.min(5, s.box+1); }
+  } else {
+    if(erster){ s.falsch++; s.box = 0; runde.fehlerListe.push(x); }
+    // später in dieser Runde nochmal
+    const pos = Math.min(runde.warteschlange.length, 3 + Math.floor(Math.random()*3));
+    runde.warteschlange.splice(pos, 0, x);
+  }
+  speichern();
+  const alle = x.v.de.join(", ");
+  const rm = document.getElementById("rueckmeldung");
+  if(erg==="ok") rm.innerHTML = `<div class="rm ok">✓ Richtig! <span class="klein">${alle}</span></div>`;
+  else if(erg==="fast") rm.innerHTML = `<div class="rm fast">✓ Fast richtig, kleiner Tippfehler. Richtig: <b>${alle}</b></div>`;
+  else {
+    rm.innerHTML = `<div class="rm falsch">✗ Leider falsch. Richtig: <b>${alle}</b></div>`;
+    document.getElementById("btnDochRichtig").classList.remove("versteckt");
+  }
+  runde.geprueft = true;
+  document.getElementById("btnPruefen").textContent = "Weiter";
+  document.getElementById("zaehler").textContent = `${runde.erledigt} von ${runde.gesamt} geschafft`;
+  document.getElementById("rundenBalken").style.width = (100*runde.erledigt/runde.gesamt)+"%";
+  inp.readOnly = true; // Tastatur bleibt offen, Enter = Weiter
+}
+function dochRichtig(){
+  // Falls ein Synonym nicht hinterlegt ist: Fehler zurücknehmen
+  const x = runde.aktuell, s = stat(x.k);
+  const i = runde.warteschlange.lastIndexOf(x);
+  if(i>=0) runde.warteschlange.splice(i,1);
+  if(runde.ersterVersuch[x.k]===false){
+    runde.ersterVersuch[x.k]=true; s.falsch--; s.richtig++; s.box = 1;
+    runde.fehlerListe = runde.fehlerListe.filter(y => y!==x);
+  }
+  runde.erledigt++;
+  speichern();
+  naechstes();
+}
+function beenden(){
+  if(runde && runde.erledigt>0) fertig(); else zeige("start");
+}
+function fertig(){
+  const versuche = Object.values(runde.ersterVersuch);
+  const r = versuche.filter(Boolean).length, n = versuche.length;
+  daten.verlauf.unshift({ zeit:Date.now(), lektionen:runde.lektionen, richtig:r, gesamt:n,
+    dauer:Math.round((Date.now()-runde.start)/1000) });
+  daten.verlauf = daten.verlauf.slice(0,100);
+  speichern();
+  document.getElementById("quote").textContent = n ? Math.round(100*r/n)+" %" : "–";
+  document.getElementById("ergebnisText").textContent = `${r} von ${n} beim ersten Versuch richtig`;
+  const fl = runde.fehlerListe;
+  document.getElementById("fehlerKarte").classList.toggle("versteckt", !fl.length);
+  document.getElementById("btnFehlerUeben").classList.toggle("versteckt", !fl.length);
+  document.getElementById("fehlerListe").innerHTML = fl.map(x =>
+    `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span>${x.v.de.join(", ")}</span></div>`).join("");
+  zeige("ergebnis");
+}
+
+// ---------- Fortschritt ----------
+function datum(ts){ return new Date(ts).toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+function zeigeFortschritt(){
+  document.getElementById("fsLektionen").innerHTML = LEKTIONEN.map(l => {
+    const a = anteilGelernt(l);
+    return `<div class="zeile" style="display:block"><div style="display:flex;justify-content:space-between">
+      <span>${l.titel}</span><b>${a.p} %</b></div><div class="balken"><div style="width:${a.p}%"></div></div>
+      <div class="klein">${a.g} von ${a.n} gelernt</div></div>`;
+  }).join("");
+  document.getElementById("fsVerlauf").innerHTML = daten.verlauf.length ?
+    daten.verlauf.slice(0,15).map(v => `<div class="zeile"><span>${datum(v.zeit)}<br><span class="klein">${v.lektionen.join(", ")}</span></span>
+      <b>${v.richtig}/${v.gesamt}</b></div>`).join("") : `<p class="klein">Noch keine Abfrage.</p>`;
+  document.getElementById("fsSchwer").innerHTML = schwersteWoerter(8).map(x =>
+    `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span class="klein">${x.s.falsch}× falsch</span></div>`).join("")
+    || `<p class="klein">Noch nichts.</p>`;
+  zeige("fortschritt");
+}
+function schwersteWoerter(n){
+  return LEKTIONEN.flatMap(l => l.vokabeln.map(v => ({ v, s:stat(key(l,v)) })))
+    .filter(x => x.s.falsch>0).sort((a,b)=>b.s.falsch-a.s.falsch).slice(0,n);
+}
+function teilen(){
+  let t = "Latein Fortschritt\n\n";
+  LEKTIONEN.forEach(l => { const a = anteilGelernt(l); t += `${l.titel}: ${a.g}/${a.n} gelernt (${a.p} %)\n`; });
+  t += "\nLetzte Abfragen:\n";
+  daten.verlauf.slice(0,7).forEach(v => t += `${datum(v.zeit)}: ${v.richtig}/${v.gesamt} (${v.lektionen.join(", ")})\n`);
+  const schwer = schwersteWoerter(5);
+  if(schwer.length) t += "\nSchwierig: " + schwer.map(x => x.v.la.split(",")[0]).join(", ");
+  if(navigator.share) navigator.share({ text:t }).catch(()=>{});
+  else location.href = "https://wa.me/?text=" + encodeURIComponent(t);
+}
+
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+zeige("start");
+</script>
+</body>
+</html>
