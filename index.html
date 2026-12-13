@@ -136,7 +136,7 @@
 <script src="vokabeln.js"></script>
 <script>
 // ---------- Speicher (Handy + Cloud) ----------
-const API = "__API__";
+const API = "https://latein-fortschritt.koray-latein.workers.dev";
 const SCHLUESSEL = "latein-vokabeln-v1";
 const LEHRER = new URLSearchParams(location.search).get("lehrer");
 let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null") || { woerter:{}, verlauf:[] };
