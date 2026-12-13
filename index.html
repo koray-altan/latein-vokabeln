@@ -363,6 +363,8 @@ function teilen(){
   else location.href = "https://wa.me/?text=" + encodeURIComponent(t);
 }
 
+// Browser bitten, die Daten nie automatisch zu löschen
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 zeige("start");
 </script>
