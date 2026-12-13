@@ -19,8 +19,8 @@
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
   body { padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   header { background:var(--rot); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:10px; }
-  header h1 { font-size:20px; margin:0; flex:1; font-family:Georgia,serif; letter-spacing:.5px; }
-  header button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:10px; padding:8px 12px; font-size:15px; }
+  header h1 { font-size:19px; margin:0; flex:1; font-family:Georgia,serif; letter-spacing:.5px; }
+  header button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:10px; padding:8px 10px; font-size:14px; }
   main { max-width:560px; margin:0 auto; padding:16px; }
   .karte { background:#fff; border:1px solid var(--rand); border-radius:16px; padding:16px; margin-bottom:14px; }
   .lektion { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rand); }
@@ -63,6 +63,7 @@
   <h1>Latein Vokabeln</h1>
   <button id="btnStart" class="versteckt" onclick="zeige('start')">Lektionen</button>
   <button id="btnFortschritt" onclick="zeigeFortschritt()">Fortschritt</button>
+  <button id="btnAbmelden" class="versteckt" onclick="abmelden()">Abmelden</button>
 </header>
 <main>
 
@@ -310,6 +311,7 @@ function zeige(id){
     document.getElementById(s).classList.toggle("versteckt", s!==id);
   document.getElementById("btnStart").classList.toggle("versteckt", id==="start");
   document.getElementById("btnFortschritt").classList.toggle("versteckt", id==="fortschritt");
+  document.getElementById("btnAbmelden").classList.toggle("versteckt", id==="login");
   if(id==="start") baueStart();
   window.scrollTo(0,0);
 }
@@ -500,12 +502,12 @@ function teilen(){
 // Browser bitten, die Daten nie automatisch zu löschen
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
-async function adminLaden(){
-  zeige("admin");
-  document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
+async function adminLaden(still){
+  const y = window.scrollY;
+  if(!still){ zeige("admin"); adminKnoepfe(); }
   document.querySelector("header h1").textContent = "Teomans Fortschritt";
   const ak = document.getElementById("adminAktiv");
-  ak.textContent = "Lade …";
+  if(!still) ak.textContent = "Lade …";
   try {
     const c = await (await api("/stand", { cache:"no-store" })).json();
     daten = c || leer();
@@ -514,7 +516,8 @@ async function adminLaden(){
   const alle = LEKTIONEN.flatMap(l => l.vokabeln.map(v => stat(key(l,v))));
   const r = woche.reduce((a,v)=>a+v.richtig,0), n = woche.reduce((a,v)=>a+v.gesamt,0);
   const tage = new Set(daten.verlauf.filter(v => jetzt - v.zeit < 14*864e5).map(v => new Date(v.zeit).toDateString())).size;
-  ak.textContent = "Zuletzt aktiv: " + (daten.geaendert ? datum(daten.geaendert) : "noch nie");
+  ak.textContent = "Zuletzt aktiv: " + (daten.geaendert ? datum(daten.geaendert) : "noch nie") +
+    " · Stand von " + new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}) + " Uhr";
   document.getElementById("adGelernt").textContent = alle.filter(s => s.box >= GELERNT).length + " von " + alle.length;
   document.getElementById("adWoche").textContent = woche.length;
   document.getElementById("adZeit").textContent = Math.round(woche.reduce((a,v)=>a+(v.dauer||0),0)/60) + " Min.";
@@ -527,8 +530,17 @@ async function adminLaden(){
   ziel.innerHTML = "";
   fs.querySelectorAll(".karte").forEach(k => { if(k.id !== "sicherungKarte") ziel.appendChild(k.cloneNode(true)); });
   zeige("admin");
-  document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
+  adminKnoepfe();
+  if(still) window.scrollTo(0, y);
 }
+function adminKnoepfe(){
+  document.getElementById("btnStart").classList.add("versteckt");
+  document.getElementById("btnFortschritt").classList.add("versteckt");
+  document.getElementById("btnAbmelden").classList.remove("versteckt");
+}
+// Admin-Ansicht aktualisiert sich jede Minute und beim Zurückkehren in die App
+setInterval(() => { if(istAdmin() && localStorage.getItem(TOKEN) && !document.hidden) adminLaden(true); }, 60000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && istAdmin() && localStorage.getItem(TOKEN)) adminLaden(true); });
 
 if(!localStorage.getItem(TOKEN)) zeigeLogin();
 else if(istAdmin()) adminLaden();
