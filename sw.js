@@ -1,5 +1,5 @@
 // Erst Netz, dann Cache: neue Vokabeln kommen sofort an, offline geht es trotzdem.
-const C = "latein-v5";
+const C = "latein-v6";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
