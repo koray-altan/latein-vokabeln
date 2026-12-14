@@ -237,8 +237,8 @@ function tbZeigen() {
   document.getElementById("tbKnopf").textContent = "Prüfen";
   let kopf, zeilen, spalten = ["Singular", "Plural"], soll;
   if (tb.art === "nomen") {
-    kopf = `<div class="wort" style="font-size:26px">${esc(t.nom)}, ${esc(t.gen)} ${t.g}.</div><div class="zaehler">${esc(kurzDe(t.v))}</div>`;
-    zeilen = KASUS; soll = KASUS.map((_, r) => [t.sg[r], t.pl[r]]);
+    kopf = `<div class="wort" style="font-size:26px">${esc(t.nom)}, ${esc(t.gen)} ${t.g}.${t.nurPl ? " Pl." : ""}</div><div class="zaehler">${esc(kurzDe(t.v))}${t.nurPl ? " · nur Plural" : t.nurSg ? " · nur Singular" : ""}</div>`;
+    zeilen = KASUS; soll = KASUS.map((_, r) => [t.sg ? t.sg[r] : null, t.pl ? t.pl[r] : null]);
   } else {
     kopf = `<div class="wort" style="font-size:26px">${esc(t.inf)}</div><div class="zaehler">${esc(t.v.info)} · ${esc(kurzDe(t.v))}</div>
       <div class="tempus">${TEMPUS[t.tempus]}</div>`;
@@ -248,7 +248,9 @@ function tbZeigen() {
   let h = `<table class="tab"><tr><th></th><th>${spalten[0]}</th><th>${spalten[1]}</th></tr>`;
   zeilen.forEach((z, r) => {
     h += `<tr><th>${z}</th>` + [0, 1].map(c => {
-      const vorgabe = tb.art === "nomen" && r === 0 && c === 0;
+      if (soll[r][c] === null) return `<td class="klein" style="text-align:center;padding-top:12px">–</td>`;
+      const erstC = soll[0][0] === null ? 1 : 0;
+      const vorgabe = tb.art === "nomen" && r === 0 && c === erstC;
       return `<td><input class="zelle${vorgabe ? " vorgabe" : ""}" data-r="${r}" data-c="${c}" ${vorgabe ? `value="${esc(soll[r][c])}" readonly tabindex="-1"` : ""}
         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"><div class="loesung"></div></td>`;
     }).join("") + `</tr>`;
@@ -318,14 +320,14 @@ const NUM = ["Singular", "Plural"];
 function fbAufgaben() {
   const out = [];
   for (const t of gramPool("nomen"))
-    [t.sg, t.pl].forEach((reihe, n) => reihe.forEach((f, k) => out.push({ art: "nomen", t, form: f })));
+    [t.sg, t.pl].forEach((reihe, n) => (reihe || []).forEach((f, k) => out.push({ art: "nomen", t, form: f })));
   for (const t of gramPool("verben"))
     for (const z of ["pr", "im", "pf"]) if (t[z]) t[z].forEach(f => { if (!/\s/.test(f)) out.push({ art: "verb", t, form: f }); });
   return out;
 }
 function fbLoesungen(a) {
   const L = [];
-  if (a.art === "nomen") [a.t.sg, a.t.pl].forEach((reihe, n) => reihe.forEach((f, k) => { if (f === a.form) L.push({ k, n }); }));
+  if (a.art === "nomen") [a.t.sg, a.t.pl].forEach((reihe, n) => (reihe || []).forEach((f, k) => { if (f === a.form) L.push({ k, n }); }));
   else for (const z of ["pr", "im", "pf"]) if (a.t[z]) a.t[z].forEach((f, i) => { if (f === a.form) L.push({ p: i % 3, n: Math.floor(i / 3), z }); });
   return L;
 }
