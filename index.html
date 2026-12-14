@@ -57,7 +57,8 @@
   .feld:focus { border-color:var(--rot); }
   .kacheln { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
   .kachel { background:#fff; border:2px solid var(--rand); border-radius:16px; padding:14px 10px; text-align:center; display:flex; flex-direction:column; gap:4px; align-items:center; color:var(--text); font-size:16px; }
-  .kachel:first-child { grid-column:1 / -1; background:var(--rot); color:#fff; border-color:var(--rot); }
+  .kachel:first-child, .kachel:last-child { grid-column:1 / -1; }
+  .kachel:first-child { background:var(--rot); color:#fff; border-color:var(--rot); }
   .kachel:first-child .klein { color:#f3dede; }
   .kachel .icon { font-size:26px; }
   .kachel:disabled { opacity:.4; }
@@ -193,6 +194,20 @@
     </div>
   </section>
 
+  <!-- Formen bestimmen -->
+  <section id="bestimmen" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="fbZaehler"></div>
+      <div class="balken"><div id="fbBalken" style="width:0"></div></div>
+      <div class="wort" id="fbForm"></div>
+      <div class="zaehler" id="fbArt"></div>
+      <div id="fbWahl"></div>
+      <div id="fbRm"></div>
+      <button class="knopf" id="fbKnopf" onclick="fbWeiter()">Prüfen</button>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
   <!-- Ergebnis der Spielmodi -->
   <section id="modusErgebnis" class="versteckt">
     <div class="karte" style="text-align:center">
@@ -265,7 +280,7 @@
 </main>
 <script src="vokabeln.js?v=3"></script>
 <script src="grammatik.js?v=3"></script>
-<script src="modi.js?v=3"></script>
+<script src="modi.js?v=4"></script>
 <script>
 // ---------- Speicher (Handy + Cloud mit Login) ----------
 const API = "https://latein-fortschritt.koray-latein.workers.dev";

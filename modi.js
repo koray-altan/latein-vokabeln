@@ -303,8 +303,84 @@ function modusKacheln() {
     ${k("⚡", "60 Sekunden", "so viele wie möglich", "starteChallenge()")}
     ${k("📋", "Deklinieren", nN ? nN + " Nomen" : "keine Nomen hier", "starteTabelle('nomen')", nN > 0)}
     ${k("📝", "Konjugieren", nV ? nV + " Verben" : "keine Verben hier", "starteTabelle('verben')", nV > 0)}
+    ${k("🔍", "Formen bestimmen", "Fall, Person, Zeit erkennen", "starteBestimmen()", nN + nV > 0)}
   </div>
   <div class="karte" style="padding:12px 16px"><span class="klein">Zeitform beim Konjugieren:</span>
     <div class="chips">${[["pr", "Präsens"], ["im", "Imperfekt"], ["pf", "Perfekt"], ["mix", "Gemischt"]].map(([z, n]) =>
       `<button class="${tw === z ? "aktiv" : ""}" onclick="waehleTempus('${z}')">${n}</button>`).join("")}</div></div>`;
+}
+
+// ---------- Formen bestimmen ----------
+// Zeigt eine Form, man wählt Fall + Zahl (Nomen) oder Person + Zahl + Zeit (Verb).
+// Mehrdeutige Formen: jede passende Bestimmung zählt, danach werden alle gezeigt.
+let fb = null;
+const NUM = ["Singular", "Plural"];
+function fbAufgaben() {
+  const out = [];
+  for (const t of gramPool("nomen"))
+    [t.sg, t.pl].forEach((reihe, n) => reihe.forEach((f, k) => out.push({ art: "nomen", t, form: f })));
+  for (const t of gramPool("verben"))
+    for (const z of ["pr", "im", "pf"]) if (t[z]) t[z].forEach(f => { if (!/\s/.test(f)) out.push({ art: "verb", t, form: f }); });
+  return out;
+}
+function fbLoesungen(a) {
+  const L = [];
+  if (a.art === "nomen") [a.t.sg, a.t.pl].forEach((reihe, n) => reihe.forEach((f, k) => { if (f === a.form) L.push({ k, n }); }));
+  else for (const z of ["pr", "im", "pf"]) if (a.t[z]) a.t[z].forEach((f, i) => { if (f === a.form) L.push({ p: i % 3, n: Math.floor(i / 3), z }); });
+  return L;
+}
+function fbText(a, l) {
+  return a.art === "nomen" ? `${KASUS[l.k]} ${NUM[l.n]}` : `${l.p + 1}. Person ${NUM[l.n]} ${TEMPUS[l.z]}`;
+}
+function starteBestimmen() {
+  const alle = fbAufgaben();
+  if (!alle.length) return;
+  // je Wort höchstens 2 Formen, damit es abwechslungsreich bleibt
+  const jeWort = {}, liste = [];
+  for (const a of mische(alle)) {
+    const w = a.art + (a.t.nom || a.t.inf);
+    if ((jeWort[w] = (jeWort[w] || 0) + 1) > 2) continue;
+    liste.push(a); if (liste.length === 15) break;
+  }
+  fb = { liste, i: 0, richtig: 0, start: Date.now(), wahl: {}, geprueft: false };
+  zeige("bestimmen"); fbFrage();
+}
+function fbFrage() {
+  const a = fb.liste[fb.i];
+  fb.wahl = {}; fb.geprueft = false;
+  document.getElementById("fbZaehler").textContent = `${fb.i + 1} von ${fb.liste.length}`;
+  document.getElementById("fbBalken").style.width = (100 * fb.i / fb.liste.length) + "%";
+  document.getElementById("fbForm").textContent = a.form;
+  document.getElementById("fbArt").textContent = a.art === "nomen" ? "Nomen: Fall und Zahl?" : "Verb: Person, Zahl und Zeit?";
+  const gruppe = (name, werte) => `<div class="klein" style="margin-top:10px">${name}</div><div class="chips">` +
+    werte.map((w, i) => `<button onclick="fbWahl('${name}',${typeof w === "object" ? `'${w[0]}'` : i},this)">${typeof w === "object" ? w[1] : w}</button>`).join("") + `</div>`;
+  document.getElementById("fbWahl").innerHTML = a.art === "nomen"
+    ? gruppe("Fall", KASUS) + gruppe("Zahl", NUM)
+    : gruppe("Person", ["1.", "2.", "3."]) + gruppe("Zahl", NUM) + gruppe("Zeit", [["pr", "Präsens"], ["im", "Imperfekt"], ["pf", "Perfekt"]]);
+  document.getElementById("fbRm").innerHTML = "";
+  document.getElementById("fbKnopf").textContent = "Prüfen";
+}
+function fbWahl(gruppe, wert, btn) {
+  if (fb.geprueft) return;
+  fb.wahl[gruppe] = wert;
+  btn.parentElement.querySelectorAll("button").forEach(b => b.classList.toggle("aktiv", b === btn));
+}
+function fbWeiter() {
+  if (fb.geprueft) { fb.i++; return fb.i < fb.liste.length ? fbFrage() : fbEnde(); }
+  const a = fb.liste[fb.i], w = fb.wahl;
+  const noetig = a.art === "nomen" ? ["Fall", "Zahl"] : ["Person", "Zahl", "Zeit"];
+  if (noetig.some(g => w[g] === undefined)) { document.getElementById("fbRm").innerHTML = `<div class="rm fast">Bitte ${noetig.filter(g => w[g] === undefined).join(" und ")} auswählen.</div>`; return; }
+  const L = fbLoesungen(a);
+  const ok = L.some(l => a.art === "nomen" ? l.k === w.Fall && l.n === w.Zahl : l.p === w.Person && l.n === w.Zahl && l.z === w.Zeit);
+  if (ok) { fb.richtig++; addPunkte(1); }
+  const herkunft = a.art === "nomen" ? `${a.t.nom}, ${a.t.gen} ${a.t.g}.` : `${a.t.inf}`;
+  const alle = L.map(l => fbText(a, l)).join(" oder ");
+  document.getElementById("fbRm").innerHTML = `<div class="rm ${ok ? "ok" : "falsch"}">${ok ? "✓ Richtig!" : "✗ Leider falsch."} <b>${esc(alle)}</b><br><span class="klein">von ${esc(herkunft)} (${esc(kurzDe(a.t.v))})</span></div>`;
+  fb.geprueft = true;
+  document.getElementById("fbKnopf").textContent = "Weiter";
+  speichern();
+}
+function fbEnde() {
+  verlaufEintrag("Formen bestimmen", fb.richtig, fb.liste.length, fb.start, lektionsNamen(fb.liste.map(a => a.t)));
+  ergebnisZeigen("Formen bestimmen", `${fb.richtig}/${fb.liste.length}`, "richtig bestimmt", starteBestimmen);
 }
