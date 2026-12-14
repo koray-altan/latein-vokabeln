@@ -55,12 +55,46 @@
   details.liste summary { cursor:pointer; color:var(--rot); font-weight:600; padding:6px 0; }
   .feld { width:100%; font-size:18px; padding:14px; border:2px solid var(--rand); border-radius:12px; margin-top:12px; outline:none; }
   .feld:focus { border-color:var(--rot); }
+  .kacheln { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .kachel { background:#fff; border:2px solid var(--rand); border-radius:16px; padding:14px 10px; text-align:center; display:flex; flex-direction:column; gap:4px; align-items:center; color:var(--text); font-size:16px; }
+  .kachel:first-child { grid-column:1 / -1; background:var(--rot); color:#fff; border-color:var(--rot); }
+  .kachel:first-child .klein { color:#f3dede; }
+  .kachel .icon { font-size:26px; }
+  .kachel:disabled { opacity:.4; }
+  .kachel:active, .opt:active, .karteP:active { transform:scale(.97); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { border:2px solid var(--rot); background:#fff; color:var(--rot); border-radius:16px; padding:6px 12px; font-size:14px; font-weight:600; }
+  .chips button.aktiv { background:var(--rot); color:#fff; }
+  .ziel { padding:12px 16px; }
+  .serie { font-weight:700; color:#c0601a; }
+  .opt { display:block; width:100%; background:#fff; border:2px solid var(--rand); border-radius:12px; padding:14px; font-size:17px; margin-top:10px; color:var(--text); text-align:left; }
+  .opt.gut, .karteP.weg { background:#e3f3e7; border-color:var(--gruen); color:var(--gruen); }
+  .opt.schlecht, .karteP.schlecht, .zelle.schlecht { background:#f8e1e1; border-color:var(--rot); }
+  #paBrett { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .spalte { display:flex; flex-direction:column; gap:10px; }
+  .karteP { min-height:58px; background:#fff; border:2px solid var(--rand); border-radius:12px; padding:8px; font-size:15px; color:var(--text); word-break:break-word; }
+  .karteP.la { font-family:Georgia,serif; font-size:17px; }
+  .karteP.gewaehlt { border-color:#e0a030; background:#fff4d6; }
+  .karteP.weg { opacity:.35; pointer-events:none; }
+  .tab { width:100%; border-collapse:collapse; margin-top:14px; }
+  .tab th { font-size:13px; color:var(--grau); text-align:left; padding:4px 4px 4px 0; font-weight:600; }
+  .tab td { padding:3px; vertical-align:top; }
+  .zelle { width:100%; font-size:17px; padding:10px 8px; border:2px solid var(--rand); border-radius:10px; outline:none; font-family:Georgia,serif; }
+  .zelle:focus { border-color:var(--rot); }
+  .zelle.vorgabe { background:#f1ebe0; color:var(--grau); }
+  .zelle.gut { background:#e3f3e7; border-color:var(--gruen); }
+  .loesung { font-size:14px; color:var(--rot); font-family:Georgia,serif; padding:2px 4px; }
+  .zelle.gut + .loesung { color:var(--gruen); }
+  .tempus { text-align:center; margin-top:8px; font-weight:700; color:var(--rot); }
+  .uhr { font-size:28px; font-weight:700; text-align:center; }
+  header h1 { white-space:nowrap; }
+  @media (max-width:430px){ .langtitel { display:none; } }
   .versteckt { display:none !important; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Latein Vokabeln</h1>
+  <h1>Latein<span class="langtitel"> Vokabeln</span></h1>
   <button id="btnStart" class="versteckt" onclick="zeige('start')">Lektionen</button>
   <button id="btnFortschritt" onclick="zeigeFortschritt()">Fortschritt</button>
   <button id="btnAbmelden" class="versteckt" onclick="abmelden()">Abmelden</button>
@@ -91,6 +125,15 @@
       <div class="zeile"><span>Trefferquote letzte 7 Tage</span><b id="adQuote"></b></div>
       <div class="zeile"><span>Lerntage letzte 14 Tage</span><b id="adTage"></b></div>
     </div>
+    <div class="karte">
+      <h2>Tagesziel und Spiele</h2>
+      <div class="zeile"><span>Punkte heute (Ziel 50)</span><b id="adHeute"></b></div>
+      <div class="zeile"><span>Serie</span><b id="adSerie"></b></div>
+      <div class="zeile"><span>Ziel erreicht, letzte 14 Tage</span><b id="adZiele"></b></div>
+      <div class="zeile"><span>Nomen sicher dekliniert</span><b id="adNomen"></b></div>
+      <div class="zeile"><span>Verbformen sicher konjugiert</span><b id="adVerben"></b></div>
+      <div class="zeile"><span>Rekord 60 Sekunden</span><b id="adRekord"></b></div>
+    </div>
     <div id="adminFortschritt"></div>
     <button class="knopf" onclick="adminLaden()">Aktualisieren</button>
     <button class="link" onclick="abmelden()">Abmelden</button>
@@ -98,11 +141,67 @@
 
   <!-- Startseite -->
   <section id="start">
+    <div id="zielBox"></div>
     <nav class="reiter" id="reiter"></nav>
     <div id="reiterInhalt"></div>
-    <button class="knopf" id="losAlle" onclick="starte('alle')">Abfrage starten</button>
-    <button class="knopf zweit" id="losSchwer" onclick="starte('schwer')">Nur schwierige Wörter</button>
-    <p class="klein" style="text-align:center;margin-top:14px">Latein → Deutsch. Eine richtige Bedeutung reicht.</p>
+    <div id="modi"></div>
+  </section>
+
+  <!-- Multiple Choice -->
+  <section id="mc" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="mcZaehler"></div>
+      <div class="balken"><div id="mcBalken" style="width:0"></div></div>
+      <div class="wort" id="mcWort"></div>
+      <div class="zaehler" id="mcInfo" style="font-family:Georgia,serif;font-size:16px"></div>
+      <div id="mcOpt"></div>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- Paare -->
+  <section id="paare" class="versteckt">
+    <div class="karte">
+      <div style="display:flex;justify-content:space-between"><span class="zaehler" id="paZaehler"></span><b id="paUhr">⏱ 0 s</b></div>
+      <p class="klein" style="margin:6px 0 0">Tippe ein lateinisches Wort und dann die passende Bedeutung.</p>
+      <div id="paBrett"></div>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- 60 Sekunden -->
+  <section id="challenge" class="versteckt">
+    <div class="karte">
+      <div class="uhr" id="chUhr">60 s</div>
+      <div class="balken"><div id="chBalken" style="width:100%;background:#e0a030"></div></div>
+      <div class="zaehler" id="chPunkte" style="margin-top:8px"></div>
+      <div class="wort" id="chWort"></div>
+      <div id="chOpt"></div>
+      <button class="link" onclick="chAbbrechen()">Abbrechen</button>
+    </div>
+  </section>
+
+  <!-- Tabellen -->
+  <section id="tabelle" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="tbZaehler"></div>
+      <div class="balken"><div id="tbBalken" style="width:0"></div></div>
+      <div id="tbInhalt"></div>
+      <button class="knopf" id="tbKnopf" onclick="tbWeiter()">Prüfen</button>
+      <p class="klein">Längenzeichen (ā, ē …) musst du nicht tippen.</p>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- Ergebnis der Spielmodi -->
+  <section id="modusErgebnis" class="versteckt">
+    <div class="karte" style="text-align:center">
+      <h2 id="meTitel"></h2>
+      <div class="gross" id="meGross"></div>
+      <div class="zaehler" id="meText"></div>
+    </div>
+    <button class="knopf" id="meNochmal">Nochmal</button>
+    <button class="knopf zweit" onclick="zeige('start')">Zurück zu den Lektionen</button>
   </section>
 
   <!-- Abfrage -->
@@ -164,7 +263,9 @@
   </section>
 
 </main>
-<script src="vokabeln.js?v=2"></script>
+<script src="vokabeln.js?v=3"></script>
+<script src="grammatik.js?v=3"></script>
+<script src="modi.js?v=3"></script>
 <script>
 // ---------- Speicher (Handy + Cloud mit Login) ----------
 const API = "https://latein-fortschritt.koray-latein.workers.dev";
@@ -204,7 +305,7 @@ async function abgleichen(){
 document.addEventListener("visibilitychange", () => { if(document.hidden && syncTimer) hochladen(); });
 
 function zeigeLogin(){
-  document.querySelector("header h1").textContent = "Latein Vokabeln";
+  document.querySelector("header h1").innerHTML = 'Latein<span class="langtitel"> Vokabeln</span>';
   localStorage.removeItem(TOKEN);
   zeige("login");
   document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
@@ -307,8 +408,9 @@ function pruefe(eingabe, vok){
 
 // ---------- Startseite ----------
 function zeige(id){
-  for(const s of ["login","admin","start","abfrage","ergebnis","fortschritt"])
-    document.getElementById(s).classList.toggle("versteckt", s!==id);
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id!==id));
+  if(id!=="challenge" && typeof ch!=="undefined" && ch){ clearInterval(ch.uhr); ch = null; }
+  if(id!=="paare" && typeof pa!=="undefined" && pa){ clearInterval(pa.uhr); pa = null; }
   document.getElementById("btnStart").classList.toggle("versteckt", id==="start");
   document.getElementById("btnFortschritt").classList.toggle("versteckt", id==="fortschritt");
   document.getElementById("btnAbmelden").classList.toggle("versteckt", id==="login");
@@ -355,9 +457,8 @@ function gemischtGeaendert(){
   speichernLokal(); aktualisiereKnoepfe();
 }
 function aktualisiereKnoepfe(){
-  const pool = gewaehlteVokabeln();
-  document.getElementById("losAlle").disabled = !pool.length;
-  document.getElementById("losSchwer").disabled = !pool.some(x => stat(x.k).box < GELERNT);
+  document.getElementById("zielBox").innerHTML = zielKarte();
+  document.getElementById("modi").innerHTML = modusKacheln();
 }
 function gewaehlteVokabeln(){
   const ids = daten.reiter==="gemischt" ? daten.gemischt : [daten.reiter];
@@ -409,7 +510,7 @@ function weiter(){
   s.zuletzt = Date.now();
   if(richtig){
     runde.erledigt++;
-    if(erster){ s.richtig++; s.box = Math.min(5, s.box+1); }
+    if(erster){ s.richtig++; s.box = Math.min(5, s.box+1); addPunkte(PUNKTE.tippen); }
   } else {
     if(erster){ s.falsch++; s.box = 0; runde.fehlerListe.push(x); }
     // später in dieser Runde nochmal
@@ -450,12 +551,12 @@ function beenden(){
 function fertig(){
   const versuche = Object.values(runde.ersterVersuch);
   const r = versuche.filter(Boolean).length, n = versuche.length;
-  daten.verlauf.unshift({ zeit:Date.now(), lektionen:runde.lektionen, richtig:r, gesamt:n,
+  daten.verlauf.unshift({ zeit:Date.now(), modus:"Abfragen", lektionen:runde.lektionen, richtig:r, gesamt:n,
     dauer:Math.round((Date.now()-runde.start)/1000) });
   daten.verlauf = daten.verlauf.slice(0,100);
   speichern(); hochladen();
   document.getElementById("quote").textContent = n ? Math.round(100*r/n)+" %" : "–";
-  document.getElementById("ergebnisText").textContent = `${r} von ${n} beim ersten Versuch richtig`;
+  document.getElementById("ergebnisText").innerHTML = `${r} von ${n} beim ersten Versuch richtig` + zielMeldung();
   const fl = runde.fehlerListe;
   document.getElementById("fehlerKarte").classList.toggle("versteckt", !fl.length);
   document.getElementById("btnFehlerUeben").classList.toggle("versteckt", !fl.length);
@@ -477,7 +578,7 @@ function zeigeFortschritt(){
       <div class="klein">${a.g} von ${a.n} gelernt</div></div>`;
   }).join("");
   document.getElementById("fsVerlauf").innerHTML = daten.verlauf.length ?
-    daten.verlauf.slice(0,15).map(v => `<div class="zeile"><span>${datum(v.zeit)}<br><span class="klein">${v.lektionen.join(", ")}</span></span>
+    daten.verlauf.slice(0,15).map(v => `<div class="zeile"><span>${datum(v.zeit)}<br><span class="klein">${v.modus ? v.modus + " · " : ""}${v.lektionen.length > 2 ? v.lektionen.length + " Lektionen" : v.lektionen.join(", ")}</span></span>
       <b>${v.richtig}/${v.gesamt}</b></div>`).join("") : `<p class="klein">Noch keine Abfrage.</p>`;
   document.getElementById("fsSchwer").innerHTML = schwersteWoerter(8).map(x =>
     `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span class="klein">${x.s.falsch}× falsch</span></div>`).join("")
@@ -523,6 +624,16 @@ async function adminLaden(still){
   document.getElementById("adZeit").textContent = Math.round(woche.reduce((a,v)=>a+(v.dauer||0),0)/60) + " Min.";
   document.getElementById("adQuote").textContent = n ? Math.round(100*r/n) + " %" : "–";
   document.getElementById("adTage").textContent = tage;
+  document.getElementById("adHeute").textContent = punkteAm(tagKey());
+  document.getElementById("adSerie").textContent = "🔥 " + serie() + (serie()===1 ? " Tag" : " Tage");
+  let ziele = 0; for(let i=0;i<14;i++){ const d=new Date(); d.setHours(12); d.setDate(d.getDate()-i); if(punkteAm(tagKey(d))>=ZIEL) ziele++; }
+  document.getElementById("adZiele").textContent = ziele + " von 14";
+  const g = daten.gram || {}, alleN = Object.values(gram()).flatMap(x=>x.nomen), alleV = Object.values(gram()).flatMap(x=>x.verben);
+  const nN = new Set(alleN.map(t=>ohneLaenge(t.nom))).size;
+  const vKeys = new Set(alleV.flatMap(t=>["pr","im","pf"].filter(z=>t[z]).map(z=>"V|"+ohneLaenge(t.inf)+"|"+z)));
+  document.getElementById("adNomen").textContent = Object.entries(g).filter(([k,v])=>k.startsWith("N|")&&v.sicher).length + " von " + nN;
+  document.getElementById("adVerben").textContent = [...vKeys].filter(k=>g[k]&&g[k].sicher).length + " von " + vKeys.size;
+  document.getElementById("adRekord").textContent = daten.rekordChallenge ? daten.rekordChallenge + " Wörter" : "–";
   // Lektionen, Verlauf und schwere Wörter aus der Fortschrittsseite wiederverwenden
   zeigeFortschritt();
   const fs = document.getElementById("fortschritt");
