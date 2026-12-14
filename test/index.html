@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7a1f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Latein">
+<title>Latein Vokabeln</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --rot:#7a1f1f; --gruen:#1f7a3a; --hell:#faf6ef; --rand:#e4dccd; --text:#2a2420; --grau:#7d7268; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--hell); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  body { padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { background:var(--rot); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:10px; }
+  header h1 { font-size:19px; margin:0; flex:1; font-family:Georgia,serif; letter-spacing:.5px; }
+  header button { background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:10px; padding:8px 10px; font-size:14px; }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  .karte { background:#fff; border:1px solid var(--rand); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .lektion { display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--rand); }
+  .lektion:last-child { border-bottom:0; }
+  .lektion input { width:24px; height:24px; accent-color:var(--rot); flex:none; }
+  .lektion label { flex:1; }
+  .lektion .name { font-weight:600; }
+  .balken { height:8px; background:#eee5d6; border-radius:4px; overflow:hidden; margin-top:6px; }
+  .balken > div { height:100%; background:var(--gruen); }
+  .klein { font-size:13px; color:var(--grau); }
+  .knopf { display:block; width:100%; border:0; border-radius:14px; padding:16px; font-size:18px; font-weight:600;
+    background:var(--rot); color:#fff; margin-top:10px; }
+  .knopf.zweit { background:#fff; color:var(--rot); border:2px solid var(--rot); }
+  .knopf:disabled { opacity:.4; }
+  .wort { font-family:Georgia,serif; font-size:30px; text-align:center; margin:18px 0 6px; word-break:break-word; }
+  .zaehler { text-align:center; color:var(--grau); font-size:14px; }
+  #antwort { width:100%; font-size:20px; padding:14px; border:2px solid var(--rand); border-radius:12px; margin-top:16px; outline:none; }
+  #antwort:focus { border-color:var(--rot); }
+  .rm { padding:14px; border-radius:12px; margin-top:12px; font-size:17px; }
+  .rm.ok { background:#e3f3e7; color:var(--gruen); }
+  .rm.fast { background:#fff4d6; color:#8a6400; }
+  .rm.falsch { background:#f8e1e1; color:var(--rot); }
+  .link { display:block; background:none; border:0; color:var(--grau); text-decoration:underline; font-size:14px; margin-top:8px; padding:6px 0; }
+  .zeile { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--rand); gap:10px; }
+  .zeile:last-child { border-bottom:0; }
+  .gross { font-size:44px; font-weight:700; text-align:center; margin:6px 0; }
+  h2 { font-size:18px; margin:0 0 8px; }
+  .reiter { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 12px; margin:0 -16px 4px; padding-left:16px; padding-right:16px; scrollbar-width:none; }
+  .reiter::-webkit-scrollbar { display:none; }
+  .reiter button { flex:none; border:2px solid var(--rot); background:#fff; color:var(--rot); border-radius:20px; padding:8px 16px; font-size:15px; font-weight:600; }
+  .reiter button.aktiv { background:var(--rot); color:#fff; }
+  details.liste summary { cursor:pointer; color:var(--rot); font-weight:600; padding:6px 0; }
+  .feld { width:100%; font-size:18px; padding:14px; border:2px solid var(--rand); border-radius:12px; margin-top:12px; outline:none; }
+  .feld:focus { border-color:var(--rot); }
+  .kacheln { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .kachel { background:#fff; border:2px solid var(--rand); border-radius:16px; padding:14px 10px; text-align:center; display:flex; flex-direction:column; gap:4px; align-items:center; color:var(--text); font-size:16px; }
+  .kachel:first-child, .kachel:last-child { grid-column:1 / -1; }
+  .kachel:first-child { background:var(--rot); color:#fff; border-color:var(--rot); }
+  .kachel:first-child .klein { color:#f3dede; }
+  .kachel .icon { font-size:26px; }
+  .kachel:disabled { opacity:.4; }
+  .kachel:active, .opt:active, .karteP:active { transform:scale(.97); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { border:2px solid var(--rot); background:#fff; color:var(--rot); border-radius:16px; padding:6px 12px; font-size:14px; font-weight:600; }
+  .chips button.aktiv { background:var(--rot); color:#fff; }
+  .ziel { padding:12px 16px; }
+  .serie { font-weight:700; color:#c0601a; }
+  .opt { display:block; width:100%; background:#fff; border:2px solid var(--rand); border-radius:12px; padding:14px; font-size:17px; margin-top:10px; color:var(--text); text-align:left; }
+  .opt.gut, .karteP.weg { background:#e3f3e7; border-color:var(--gruen); color:var(--gruen); }
+  .opt.schlecht, .karteP.schlecht, .zelle.schlecht { background:#f8e1e1; border-color:var(--rot); }
+  #paBrett { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .spalte { display:flex; flex-direction:column; gap:10px; }
+  .karteP { min-height:58px; background:#fff; border:2px solid var(--rand); border-radius:12px; padding:8px; font-size:15px; color:var(--text); word-break:break-word; }
+  .karteP.la { font-family:Georgia,serif; font-size:17px; }
+  .karteP.gewaehlt { border-color:#e0a030; background:#fff4d6; }
+  .karteP.weg { opacity:.35; pointer-events:none; }
+  .tab { width:100%; border-collapse:collapse; margin-top:14px; }
+  .tab th { font-size:13px; color:var(--grau); text-align:left; padding:4px 4px 4px 0; font-weight:600; }
+  .tab td { padding:3px; vertical-align:top; }
+  .zelle { width:100%; font-size:17px; padding:10px 8px; border:2px solid var(--rand); border-radius:10px; outline:none; font-family:Georgia,serif; }
+  .zelle:focus { border-color:var(--rot); }
+  .zelle.vorgabe { background:#f1ebe0; color:var(--grau); }
+  .zelle.gut { background:#e3f3e7; border-color:var(--gruen); }
+  .loesung { font-size:14px; color:var(--rot); font-family:Georgia,serif; padding:2px 4px; }
+  .zelle.gut + .loesung { color:var(--gruen); }
+  .tempus { text-align:center; margin-top:8px; font-weight:700; color:var(--rot); }
+  .uhr { font-size:28px; font-weight:700; text-align:center; }
+  header h1 { white-space:nowrap; }
+  @media (max-width:430px){ .langtitel { display:none; } }
+  .versteckt { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Latein<span class="langtitel"> Vokabeln</span></h1>
+  <button id="btnStart" class="versteckt" onclick="zeige('start')">Lektionen</button>
+  <button id="btnFortschritt" onclick="zeigeFortschritt()">Fortschritt</button>
+  <button id="btnAbmelden" class="versteckt" onclick="abmelden()">Abmelden</button>
+</header>
+<main>
+
+  <!-- Anmeldung -->
+  <section id="login" class="versteckt">
+    <div class="karte" style="margin-top:30px">
+      <h2 style="text-align:center">Salve! Bitte anmelden</h2>
+      <form onsubmit="event.preventDefault(); anmelden();">
+        <input id="loginName" class="feld" type="text" placeholder="Vorname" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input id="loginPw" class="feld" type="password" placeholder="Passwort" autocomplete="current-password">
+        <div id="loginFehler"></div>
+        <button class="knopf" id="btnLogin" type="submit">Anmelden</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Admin -->
+  <section id="admin" class="versteckt">
+    <p class="klein" id="adminAktiv" style="text-align:center"></p>
+    <div class="karte">
+      <h2>Überblick</h2>
+      <div class="zeile"><span>Wörter gelernt</span><b id="adGelernt"></b></div>
+      <div class="zeile"><span>Abfragen letzte 7 Tage</span><b id="adWoche"></b></div>
+      <div class="zeile"><span>Lernzeit letzte 7 Tage</span><b id="adZeit"></b></div>
+      <div class="zeile"><span>Trefferquote letzte 7 Tage</span><b id="adQuote"></b></div>
+      <div class="zeile"><span>Lerntage letzte 14 Tage</span><b id="adTage"></b></div>
+    </div>
+    <div class="karte">
+      <h2>Tagesziel und Spiele</h2>
+      <div class="zeile"><span>Punkte heute (Ziel 50)</span><b id="adHeute"></b></div>
+      <div class="zeile"><span>Serie</span><b id="adSerie"></b></div>
+      <div class="zeile"><span>Ziel erreicht, letzte 14 Tage</span><b id="adZiele"></b></div>
+      <div class="zeile"><span>Nomen sicher dekliniert</span><b id="adNomen"></b></div>
+      <div class="zeile"><span>Verbformen sicher konjugiert</span><b id="adVerben"></b></div>
+      <div class="zeile"><span>Rekord 60 Sekunden</span><b id="adRekord"></b></div>
+    </div>
+    <div id="adminFortschritt"></div>
+    <button class="knopf" onclick="adminLaden()">Aktualisieren</button>
+    <button class="link" onclick="abmelden()">Abmelden</button>
+  </section>
+
+  <!-- Startseite -->
+  <section id="start">
+    <div id="zielBox"></div>
+    <nav class="reiter" id="reiter"></nav>
+    <div id="reiterInhalt"></div>
+    <div id="modi"></div>
+  </section>
+
+  <!-- Multiple Choice -->
+  <section id="mc" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="mcZaehler"></div>
+      <div class="balken"><div id="mcBalken" style="width:0"></div></div>
+      <div class="wort" id="mcWort"></div>
+      <div class="zaehler" id="mcInfo" style="font-family:Georgia,serif;font-size:16px"></div>
+      <div id="mcOpt"></div>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- Paare -->
+  <section id="paare" class="versteckt">
+    <div class="karte">
+      <div style="display:flex;justify-content:space-between"><span class="zaehler" id="paZaehler"></span><b id="paUhr">⏱ 0 s</b></div>
+      <p class="klein" style="margin:6px 0 0">Tippe ein lateinisches Wort und dann die passende Bedeutung.</p>
+      <div id="paBrett"></div>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- 60 Sekunden -->
+  <section id="challenge" class="versteckt">
+    <div class="karte">
+      <div class="uhr" id="chUhr">60 s</div>
+      <div class="balken"><div id="chBalken" style="width:100%;background:#e0a030"></div></div>
+      <div class="zaehler" id="chPunkte" style="margin-top:8px"></div>
+      <div class="wort" id="chWort"></div>
+      <div id="chOpt"></div>
+      <button class="link" onclick="chAbbrechen()">Abbrechen</button>
+    </div>
+  </section>
+
+  <!-- Tabellen -->
+  <section id="tabelle" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="tbZaehler"></div>
+      <div class="balken"><div id="tbBalken" style="width:0"></div></div>
+      <div id="tbInhalt"></div>
+      <button class="knopf" id="tbKnopf" onclick="tbWeiter()">Prüfen</button>
+      <p class="klein">Längenzeichen (ā, ē …) musst du nicht tippen.</p>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- Formen bestimmen -->
+  <section id="bestimmen" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="fbZaehler"></div>
+      <div class="balken"><div id="fbBalken" style="width:0"></div></div>
+      <div class="wort" id="fbForm"></div>
+      <div class="zaehler" id="fbArt"></div>
+      <div id="fbWahl"></div>
+      <div id="fbRm"></div>
+      <button class="knopf" id="fbKnopf" onclick="fbWeiter()">Prüfen</button>
+      <button class="link" onclick="zeige('start')">Beenden</button>
+    </div>
+  </section>
+
+  <!-- Ergebnis der Spielmodi -->
+  <section id="modusErgebnis" class="versteckt">
+    <div class="karte" style="text-align:center">
+      <h2 id="meTitel"></h2>
+      <div class="gross" id="meGross"></div>
+      <div class="zaehler" id="meText"></div>
+    </div>
+    <button class="knopf" id="meNochmal">Nochmal</button>
+    <button class="knopf zweit" onclick="zeige('start')">Zurück zu den Lektionen</button>
+  </section>
+
+  <!-- Abfrage -->
+  <section id="abfrage" class="versteckt">
+    <div class="karte">
+      <div class="zaehler" id="zaehler"></div>
+      <div class="balken"><div id="rundenBalken" style="width:0"></div></div>
+      <div class="wort" id="wort"></div>
+      <div class="zaehler" id="info" style="font-family:Georgia,serif;font-size:16px"></div>
+      <form id="formular" onsubmit="event.preventDefault(); weiter();">
+        <input id="antwort" type="text" placeholder="Deutsche Bedeutung"
+          autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <div id="rueckmeldung"></div>
+        <button class="knopf" id="btnPruefen" type="submit">Prüfen</button>
+      </form>
+      <button class="link versteckt" id="btnDochRichtig" onclick="dochRichtig()">Meine Antwort war doch richtig</button>
+      <button class="link" onclick="beenden()">Abfrage beenden</button>
+    </div>
+  </section>
+
+  <!-- Ergebnis -->
+  <section id="ergebnis" class="versteckt">
+    <div class="karte">
+      <h2 style="text-align:center">Geschafft!</h2>
+      <div class="gross" id="quote"></div>
+      <div class="zaehler" id="ergebnisText"></div>
+    </div>
+    <div class="karte" id="fehlerKarte">
+      <h2>Diese Wörter üben</h2>
+      <div id="fehlerListe"></div>
+    </div>
+    <button class="knopf" onclick="starte('fehler')" id="btnFehlerUeben">Nur diese nochmal</button>
+    <button class="knopf zweit" onclick="zeige('start')">Zurück zu den Lektionen</button>
+  </section>
+
+  <!-- Fortschritt -->
+  <section id="fortschritt" class="versteckt">
+    <div class="karte">
+      <h2>Stand je Lektion</h2>
+      <div id="fsLektionen"></div>
+      <p class="klein">Gelernt heißt: mindestens 3-mal hintereinander richtig.</p>
+    </div>
+    <div class="karte">
+      <h2>Letzte Abfragen</h2>
+      <div id="fsVerlauf"></div>
+    </div>
+    <div class="karte">
+      <h2>Am häufigsten falsch</h2>
+      <div id="fsSchwer"></div>
+    </div>
+    <div class="karte" id="sicherungKarte">
+      <h2>Konto</h2>
+      <div class="zeile"><span>Angemeldet als</span><b id="kontoName"></b></div>
+      <div class="zeile"><span>Online-Sicherung</span><span id="syncStatus" class="klein"></span></div>
+      <button class="link" onclick="abmelden()">Abmelden</button>
+    </div>
+    <button class="knopf" id="btnTeilen" onclick="teilen()">Zusammenfassung schicken</button>
+    <button class="knopf zweit" onclick="zeige('start')">Zurück</button>
+  </section>
+
+</main>
+<script src="vokabeln.js?v=3"></script>
+<script src="grammatik.js?v=3"></script>
+<script src="modi.js?v=4"></script>
+<script>
+// ---------- Speicher (Handy + Cloud mit Login) ----------
+const API = "https://latein-fortschritt.koray-latein.workers.dev";
+const SCHLUESSEL = "latein-vokabeln-v1", TOKEN = "latein-token";
+const leer = () => ({ woerter:{}, verlauf:[] });
+let daten = JSON.parse(localStorage.getItem(SCHLUESSEL) || "null") || leer();
+let syncTimer = null, syncStatus = "";
+// woerter[key] = { box:0-5, richtig:n, falsch:n, zuletzt:ts }
+const istAdmin = () => localStorage.getItem("latein-rolle") === "admin";
+function speichernLokal(){ if(istAdmin()) return; localStorage.setItem(SCHLUESSEL, JSON.stringify(daten)); }
+function speichern(){
+  if(istAdmin()) return;
+  daten.geaendert = Date.now();
+  speichernLokal();
+  clearTimeout(syncTimer); syncTimer = setTimeout(hochladen, 15000);
+}
+function api(pfad, opt = {}){
+  opt.headers = { ...(opt.headers||{}), "Content-Type":"application/json",
+                  "Authorization":"Bearer " + (localStorage.getItem(TOKEN)||"") };
+  return fetch(API + pfad, opt).then(r => { if(r.status===401){ zeigeLogin(); throw new Error("login"); } return r; });
+}
+function hochladen(){
+  clearTimeout(syncTimer); syncTimer = null;
+  if(!localStorage.getItem(TOKEN) || istAdmin()) return Promise.resolve();
+  return api("/stand", { method:"PUT", body:JSON.stringify(daten), keepalive:true })
+    .then(r => { syncStatus = r.ok ? "gesichert" : "Sicherung fehlgeschlagen"; if(r.ok){ daten.gesichert = Date.now(); speichernLokal(); } })
+    .catch(() => { syncStatus = "offline, wird später gesichert"; });
+}
+async function abgleichen(){
+  try {
+    const c = await (await api("/stand", { cache:"no-store" })).json();
+    if(c && (c.geaendert||0) > (daten.geaendert||0)){ daten = c; speichernLokal(); zeige("start"); }
+    else if(!c || (daten.geaendert||0) > (c.geaendert||0)) await hochladen();
+    syncStatus = "gesichert";
+  } catch(e){ if(e.message!=="login") syncStatus = "offline, wird später gesichert"; }
+}
+document.addEventListener("visibilitychange", () => { if(document.hidden && syncTimer) hochladen(); });
+
+function zeigeLogin(){
+  document.querySelector("header h1").innerHTML = 'Latein<span class="langtitel"> Vokabeln</span>';
+  localStorage.removeItem(TOKEN);
+  zeige("login");
+  document.querySelectorAll("header button").forEach(b => b.classList.add("versteckt"));
+}
+async function anmelden(){
+  const f = document.getElementById("loginFehler"), btn = document.getElementById("btnLogin");
+  f.innerHTML = ""; btn.disabled = true;
+  try {
+    const r = await fetch(API + "/login", { method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ name:document.getElementById("loginName").value, passwort:document.getElementById("loginPw").value }) });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.fehler || "Anmeldung fehlgeschlagen.");
+    localStorage.setItem(TOKEN, j.token); localStorage.setItem("latein-name", j.name);
+    localStorage.setItem("latein-rolle", j.rolle || "schueler");
+    document.getElementById("loginPw").value = "";
+    if(istAdmin()) adminLaden(); else { zeige("start"); await abgleichen(); }
+  } catch(e){
+    f.innerHTML = `<div class="rm falsch">${e.message.includes("fetch") ? "Keine Verbindung." : e.message}</div>`;
+  } finally { btn.disabled = false; }
+}
+async function abmelden(){
+  if(!confirm("Wirklich abmelden?")) return;
+  await hochladen();
+  localStorage.removeItem(SCHLUESSEL); localStorage.removeItem("latein-name"); localStorage.removeItem("latein-rolle");
+  daten = leer(); zeigeLogin();
+}
+const key = (lek, v) => lek.id + "|" + v.la;
+const stat = k => daten.woerter[k] || (daten.woerter[k] = { box:0, richtig:0, falsch:0, zuletzt:0 });
+const GELERNT = 3;
+
+// ---------- Antwort prüfen ----------
+const PRON = "(?:ich|du|er|sie|es|wir|ihr)";
+function norm(s){
+  return " " + s.toLowerCase()
+    .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+    .replace(/\.\.\.|…/g," ")
+    .replace(/[()]/g,"")
+    .replace(/[.,;:!?"'„“]/g," ")
+    .replace(/\s+/g," ") + " ";
+}
+function kern(s){
+  // Füllwörter raus, Artikel und Pronomen am Anfang weg
+  const roh = norm(s).trim();
+  let t = norm(s).replace(/ (jdn|jdm|jds|jemanden|jemandem|jemandes|jemand|etw|etwas|sich) /g," ")
+                 .replace(/ (jdn|jdm|jds|jemanden|jemandem|jemandes|jemand|etw|etwas|sich) /g," ").trim();
+  t = t.replace(new RegExp("^"+PRON+"(?:/"+PRON+")*\\s+(?=\\S)"),"");
+  t = t.replace(/^(der|die|das|den|dem|des|ein|eine|einen|einem|zu)\s+(?=\S)/,"");
+  return t.trim() || roh;   // z. B. "sich" allein bleibt stehen
+}
+function teile(s){
+  // an , und ; trennen, aber nicht innerhalb von Klammern
+  const out = []; let tiefe = 0, akt = "";
+  for(const ch of s){
+    if(ch==="(") tiefe++; if(ch===")") tiefe = Math.max(0,tiefe-1);
+    if((ch===","||ch===";") && tiefe===0){ out.push(akt); akt=""; } else akt += ch;
+  }
+  out.push(akt);
+  return out.map(x=>x.trim()).filter(Boolean);
+}
+function deText(vok){ return Array.isArray(vok.de) ? vok.de.join(", ") : vok.de; }
+function varianten(vok){
+  const out = new Set();
+  out.add(kern(deText(vok)));
+  for(let bed of teile(deText(vok))){
+    out.add(kern(bed));
+    bed = bed.replace(/\(\s*\+[^)]*\)/g," ").replace(/\([^)]*:[^)]*\)/g," ");   // (+ Akk.), (hier: ...)
+    for(let teil of bed.split(/\s\/\s/)){
+      teil = teil.trim();
+      const stuecke = (!/\s/.test(teil) && teil.includes("/")) ? teil.split("/") : [teil];
+      for(const st of stuecke){
+        out.add(kern(st.replace(/[()]/g,"")));          // mit Klammerinhalt
+        out.add(kern(st.replace(/\([^)]*\)/g," ")));    // ohne Klammerinhalt
+      }
+    }
+  }
+  // Füllwörter allein zählen nicht als Bedeutung
+  const nurFuell = /^(dass|hin|hinein|heraus|da|hier|dort)$/;
+  const alle = [...out].filter(x => x.length);
+  const gut = alle.filter(x => !nurFuell.test(x));
+  return gut.length ? gut : alle;
+}
+function abstand(a,b){
+  const d = Array.from({length:a.length+1},(_,i)=>[i]);
+  for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++)
+    d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[a.length][b.length];
+}
+function pruefe(eingabe, vok){
+  const e = kern(eingabe);
+  if(!e) return "falsch";
+  let fast = false;
+  for(const v of varianten(vok)){
+    if(e === v) return "ok";
+    const erlaubt = v.length >= 8 ? 2 : v.length >= 4 ? 1 : 0;
+    if(abstand(e,v) <= erlaubt) fast = true;
+  }
+  return fast ? "fast" : "falsch";
+}
+
+// ---------- Startseite ----------
+function zeige(id){
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("versteckt", s.id!==id));
+  if(id!=="challenge" && typeof ch!=="undefined" && ch){ clearInterval(ch.uhr); ch = null; }
+  if(id!=="paare" && typeof pa!=="undefined" && pa){ clearInterval(pa.uhr); pa = null; }
+  document.getElementById("btnStart").classList.toggle("versteckt", id==="start");
+  document.getElementById("btnFortschritt").classList.toggle("versteckt", id==="fortschritt");
+  document.getElementById("btnAbmelden").classList.toggle("versteckt", id==="login");
+  if(id==="start") baueStart();
+  window.scrollTo(0,0);
+}
+function anteilGelernt(lek){
+  const n = lek.vokabeln.length;
+  const g = lek.vokabeln.filter(v => stat(key(lek,v)).box >= GELERNT).length;
+  return { n, g, p: n ? Math.round(100*g/n) : 0 };
+}
+// Reiter: "gemischt" oder eine Lektions-ID
+function baueStart(){
+  if(!daten.reiter || (daten.reiter!=="gemischt" && !LEKTIONEN.some(l=>l.id===daten.reiter)))
+    daten.reiter = LEKTIONEN.length ? LEKTIONEN[0].id : "gemischt";
+  if(!daten.gemischt) daten.gemischt = LEKTIONEN.map(l=>l.id);
+  document.getElementById("reiter").innerHTML =
+    LEKTIONEN.map(l => `<button class="${daten.reiter===l.id?"aktiv":""}" onclick="waehleReiter('${l.id}')">${l.kurz||l.titel}</button>`).join("")
+    + `<button class="${daten.reiter==="gemischt"?"aktiv":""}" onclick="waehleReiter('gemischt')">Gemischt</button>`;
+  const inhalt = document.getElementById("reiterInhalt");
+  if(daten.reiter === "gemischt"){
+    inhalt.innerHTML = `<div class="karte"><h2>Alle Lektionen gemischt</h2>
+      <p class="klein">Häkchen weg = Lektion bleibt draußen.</p>` +
+      LEKTIONEN.map(l => { const a = anteilGelernt(l);
+        return `<div class="lektion"><input type="checkbox" id="cb_${l.id}" ${daten.gemischt.includes(l.id)?"checked":""} onchange="gemischtGeaendert()">
+          <label for="cb_${l.id}"><div class="name">${l.titel}</div><div class="klein">${a.n} Wörter, ${a.g} gelernt</div>
+          <div class="balken"><div style="width:${a.p}%"></div></div></label></div>`; }).join("") + `</div>`;
+  } else {
+    const l = LEKTIONEN.find(x => x.id===daten.reiter), a = anteilGelernt(l);
+    inhalt.innerHTML = `<div class="karte"><h2>${l.titel}</h2>
+      <div class="klein">${a.n} Wörter, ${a.g} gelernt (${a.p} %)</div>
+      <div class="balken"><div style="width:${a.p}%"></div></div>
+      <details class="liste" style="margin-top:12px"><summary>Vokabelliste ansehen</summary>` +
+      l.vokabeln.map(v => { const b = stat(key(l,v)).box;
+        return `<div class="zeile"><span style="font-family:Georgia,serif">${v.la}${v.info?` <span class="klein">${v.info}</span>`:""}</span><span style="text-align:right">${deText(v)} ${b>=GELERNT?"✓":""}</span></div>`; }).join("") +
+      `</details></div>`;
+  }
+  aktualisiereKnoepfe();
+  speichernLokal();
+}
+function waehleReiter(id){ daten.reiter = id; baueStart(); }
+function gemischtGeaendert(){
+  daten.gemischt = LEKTIONEN.filter(l => document.getElementById("cb_"+l.id)?.checked).map(l=>l.id);
+  speichernLokal(); aktualisiereKnoepfe();
+}
+function aktualisiereKnoepfe(){
+  document.getElementById("zielBox").innerHTML = zielKarte();
+  document.getElementById("modi").innerHTML = modusKacheln();
+}
+function gewaehlteVokabeln(){
+  const ids = daten.reiter==="gemischt" ? daten.gemischt : [daten.reiter];
+  return LEKTIONEN.filter(l => ids.includes(l.id))
+    .flatMap(l => l.vokabeln.map(v => ({ lek:l, v, k:key(l,v) })));
+}
+
+// ---------- Abfrage ----------
+let runde = null;
+function mische(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function starte(art){
+  let pool;
+  if(art==="fehler") pool = runde.fehlerListe.slice();
+  else {
+    pool = gewaehlteVokabeln();
+    if(art==="schwer") pool = pool.filter(x => stat(x.k).box < GELERNT);
+  }
+  if(!pool.length) return;
+  mische(pool);
+  runde = { warteschlange:pool, gesamt:pool.length, ersterVersuch:{}, fehlerListe:[], erledigt:0,
+            aktuell:null, geprueft:false, start:Date.now(),
+            lektionen:[...new Set(pool.map(x=>x.lek.titel))] };
+  zeige("abfrage");
+  naechstes();
+}
+function naechstes(){
+  if(!runde.warteschlange.length) return fertig();
+  runde.aktuell = runde.warteschlange.shift();
+  runde.geprueft = false;
+  document.getElementById("wort").textContent = runde.aktuell.v.la;
+  document.getElementById("info").textContent = runde.aktuell.v.info || "";
+  document.getElementById("zaehler").textContent = `${runde.erledigt} von ${runde.gesamt} geschafft`;
+  document.getElementById("rundenBalken").style.width = (100*runde.erledigt/runde.gesamt)+"%";
+  const inp = document.getElementById("antwort");
+  inp.value = ""; inp.readOnly = false; inp.focus();
+  document.getElementById("rueckmeldung").innerHTML = "";
+  document.getElementById("btnPruefen").textContent = "Prüfen";
+  document.getElementById("btnDochRichtig").classList.add("versteckt");
+}
+function weiter(){
+  if(runde.geprueft) return naechstes();
+  const inp = document.getElementById("antwort");
+  if(!inp.value.trim()) { inp.focus(); return; }
+  const x = runde.aktuell, s = stat(x.k);
+  const erg = pruefe(inp.value, x.v);
+  const richtig = erg !== "falsch";
+  const erster = !(x.k in runde.ersterVersuch);
+  if(erster) runde.ersterVersuch[x.k] = richtig;
+  s.zuletzt = Date.now();
+  if(richtig){
+    runde.erledigt++;
+    if(erster){ s.richtig++; s.box = Math.min(5, s.box+1); addPunkte(PUNKTE.tippen); }
+  } else {
+    if(erster){ s.falsch++; s.box = 0; runde.fehlerListe.push(x); }
+    // später in dieser Runde nochmal
+    const pos = Math.min(runde.warteschlange.length, 3 + Math.floor(Math.random()*3));
+    runde.warteschlange.splice(pos, 0, x);
+  }
+  speichern();
+  const alle = deText(x.v);
+  const rm = document.getElementById("rueckmeldung");
+  if(erg==="ok") rm.innerHTML = `<div class="rm ok">✓ Richtig! <span class="klein">${alle}</span></div>`;
+  else if(erg==="fast") rm.innerHTML = `<div class="rm fast">✓ Fast richtig, kleiner Tippfehler. Richtig: <b>${alle}</b></div>`;
+  else {
+    rm.innerHTML = `<div class="rm falsch">✗ Leider falsch. Richtig: <b>${alle}</b></div>`;
+    document.getElementById("btnDochRichtig").classList.remove("versteckt");
+  }
+  runde.geprueft = true;
+  document.getElementById("btnPruefen").textContent = "Weiter";
+  document.getElementById("zaehler").textContent = `${runde.erledigt} von ${runde.gesamt} geschafft`;
+  document.getElementById("rundenBalken").style.width = (100*runde.erledigt/runde.gesamt)+"%";
+  inp.readOnly = true; // Tastatur bleibt offen, Enter = Weiter
+}
+function dochRichtig(){
+  // Falls ein Synonym nicht hinterlegt ist: Fehler zurücknehmen
+  const x = runde.aktuell, s = stat(x.k);
+  const i = runde.warteschlange.lastIndexOf(x);
+  if(i>=0) runde.warteschlange.splice(i,1);
+  if(runde.ersterVersuch[x.k]===false){
+    runde.ersterVersuch[x.k]=true; s.falsch--; s.richtig++; s.box = 1;
+    runde.fehlerListe = runde.fehlerListe.filter(y => y!==x);
+  }
+  runde.erledigt++;
+  speichern();
+  naechstes();
+}
+function beenden(){
+  if(runde && runde.erledigt>0) fertig(); else zeige("start");
+}
+function fertig(){
+  const versuche = Object.values(runde.ersterVersuch);
+  const r = versuche.filter(Boolean).length, n = versuche.length;
+  daten.verlauf.unshift({ zeit:Date.now(), modus:"Abfragen", lektionen:runde.lektionen, richtig:r, gesamt:n,
+    dauer:Math.round((Date.now()-runde.start)/1000) });
+  daten.verlauf = daten.verlauf.slice(0,100);
+  speichern(); hochladen();
+  document.getElementById("quote").textContent = n ? Math.round(100*r/n)+" %" : "–";
+  document.getElementById("ergebnisText").innerHTML = `${r} von ${n} beim ersten Versuch richtig` + zielMeldung();
+  const fl = runde.fehlerListe;
+  document.getElementById("fehlerKarte").classList.toggle("versteckt", !fl.length);
+  document.getElementById("btnFehlerUeben").classList.toggle("versteckt", !fl.length);
+  document.getElementById("fehlerListe").innerHTML = fl.map(x =>
+    `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span>${deText(x.v)}</span></div>`).join("");
+  zeige("ergebnis");
+}
+
+// ---------- Fortschritt ----------
+function datum(ts){ return new Date(ts).toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+function zeigeFortschritt(){
+  const n = localStorage.getItem("latein-name") || ""; document.getElementById("kontoName").textContent = n.charAt(0).toUpperCase()+n.slice(1);
+  document.getElementById("syncStatus").textContent = syncStatus +
+    (daten.gesichert ? " (" + datum(daten.gesichert) + ")" : "");
+  document.getElementById("fsLektionen").innerHTML = LEKTIONEN.map(l => {
+    const a = anteilGelernt(l);
+    return `<div class="zeile" style="display:block"><div style="display:flex;justify-content:space-between">
+      <span>${l.titel}</span><b>${a.p} %</b></div><div class="balken"><div style="width:${a.p}%"></div></div>
+      <div class="klein">${a.g} von ${a.n} gelernt</div></div>`;
+  }).join("");
+  document.getElementById("fsVerlauf").innerHTML = daten.verlauf.length ?
+    daten.verlauf.slice(0,15).map(v => `<div class="zeile"><span>${datum(v.zeit)}<br><span class="klein">${v.modus ? v.modus + " · " : ""}${v.lektionen.length > 2 ? v.lektionen.length + " Lektionen" : v.lektionen.join(", ")}</span></span>
+      <b>${v.richtig}/${v.gesamt}</b></div>`).join("") : `<p class="klein">Noch keine Abfrage.</p>`;
+  document.getElementById("fsSchwer").innerHTML = schwersteWoerter(8).map(x =>
+    `<div class="zeile"><span style="font-family:Georgia,serif">${x.v.la}</span><span class="klein">${x.s.falsch}× falsch</span></div>`).join("")
+    || `<p class="klein">Noch nichts.</p>`;
+  zeige("fortschritt");
+}
+function schwersteWoerter(n){
+  return LEKTIONEN.flatMap(l => l.vokabeln.map(v => ({ v, s:stat(key(l,v)) })))
+    .filter(x => x.s.falsch>0).sort((a,b)=>b.s.falsch-a.s.falsch).slice(0,n);
+}
+function teilen(){
+  let t = "Latein Fortschritt\n\n";
+  LEKTIONEN.forEach(l => { const a = anteilGelernt(l); t += `${l.titel}: ${a.g}/${a.n} gelernt (${a.p} %)\n`; });
+  t += "\nLetzte Abfragen:\n";
+  daten.verlauf.slice(0,7).forEach(v => t += `${datum(v.zeit)}: ${v.richtig}/${v.gesamt} (${v.lektionen.join(", ")})\n`);
+  const schwer = schwersteWoerter(5);
+  if(schwer.length) t += "\nSchwierig: " + schwer.map(x => x.v.la.split(",")[0]).join(", ");
+  if(navigator.share) navigator.share({ text:t }).catch(()=>{});
+  else location.href = "https://wa.me/?text=" + encodeURIComponent(t);
+}
+
+// Browser bitten, die Daten nie automatisch zu löschen
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator) Promise.resolve().catch(()=>{});
+async function adminLaden(still){
+  const y = window.scrollY;
+  if(!still){ zeige("admin"); adminKnoepfe(); }
+  document.querySelector("header h1").textContent = "Teomans Fortschritt";
+  const ak = document.getElementById("adminAktiv");
+  if(!still) ak.textContent = "Lade …";
+  try {
+    const c = await (await api("/stand", { cache:"no-store" })).json();
+    daten = c || leer();
+  } catch(e){ if(e.message!=="login") ak.textContent = "Keine Verbindung."; return; }
+  const jetzt = Date.now(), woche = daten.verlauf.filter(v => jetzt - v.zeit < 7*864e5);
+  const alle = LEKTIONEN.flatMap(l => l.vokabeln.map(v => stat(key(l,v))));
+  const r = woche.reduce((a,v)=>a+v.richtig,0), n = woche.reduce((a,v)=>a+v.gesamt,0);
+  const tage = new Set(daten.verlauf.filter(v => jetzt - v.zeit < 14*864e5).map(v => new Date(v.zeit).toDateString())).size;
+  ak.textContent = "Zuletzt aktiv: " + (daten.geaendert ? datum(daten.geaendert) : "noch nie") +
+    " · Stand von " + new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}) + " Uhr";
+  document.getElementById("adGelernt").textContent = alle.filter(s => s.box >= GELERNT).length + " von " + alle.length;
+  document.getElementById("adWoche").textContent = woche.length;
+  document.getElementById("adZeit").textContent = Math.round(woche.reduce((a,v)=>a+(v.dauer||0),0)/60) + " Min.";
+  document.getElementById("adQuote").textContent = n ? Math.round(100*r/n) + " %" : "–";
+  document.getElementById("adTage").textContent = tage;
+  document.getElementById("adHeute").textContent = punkteAm(tagKey());
+  document.getElementById("adSerie").textContent = "🔥 " + serie() + (serie()===1 ? " Tag" : " Tage");
+  let ziele = 0; for(let i=0;i<14;i++){ const d=new Date(); d.setHours(12); d.setDate(d.getDate()-i); if(punkteAm(tagKey(d))>=ZIEL) ziele++; }
+  document.getElementById("adZiele").textContent = ziele + " von 14";
+  const g = daten.gram || {}, alleN = Object.values(gram()).flatMap(x=>x.nomen), alleV = Object.values(gram()).flatMap(x=>x.verben);
+  const nN = new Set(alleN.map(t=>ohneLaenge(t.nom))).size;
+  const vKeys = new Set(alleV.flatMap(t=>["pr","im","pf"].filter(z=>t[z]).map(z=>"V|"+ohneLaenge(t.inf)+"|"+z)));
+  document.getElementById("adNomen").textContent = Object.entries(g).filter(([k,v])=>k.startsWith("N|")&&v.sicher).length + " von " + nN;
+  document.getElementById("adVerben").textContent = [...vKeys].filter(k=>g[k]&&g[k].sicher).length + " von " + vKeys.size;
+  document.getElementById("adRekord").textContent = daten.rekordChallenge ? daten.rekordChallenge + " Wörter" : "–";
+  // Lektionen, Verlauf und schwere Wörter aus der Fortschrittsseite wiederverwenden
+  zeigeFortschritt();
+  const fs = document.getElementById("fortschritt");
+  const ziel = document.getElementById("adminFortschritt");
+  ziel.innerHTML = "";
+  fs.querySelectorAll(".karte").forEach(k => { if(k.id !== "sicherungKarte") ziel.appendChild(k.cloneNode(true)); });
+  zeige("admin");
+  adminKnoepfe();
+  if(still) window.scrollTo(0, y);
+}
+function adminKnoepfe(){
+  document.getElementById("btnStart").classList.add("versteckt");
+  document.getElementById("btnFortschritt").classList.add("versteckt");
+  document.getElementById("btnAbmelden").classList.remove("versteckt");
+}
+// Admin-Ansicht aktualisiert sich jede Minute und beim Zurückkehren in die App
+setInterval(() => { if(istAdmin() && localStorage.getItem(TOKEN) && !document.hidden) adminLaden(true); }, 60000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && istAdmin() && localStorage.getItem(TOKEN)) adminLaden(true); });
+
+if(!localStorage.getItem(TOKEN)) zeigeLogin();
+else if(istAdmin()) adminLaden();
+else { zeige("start"); abgleichen(); }
+</script>
+</body>
+</html>
