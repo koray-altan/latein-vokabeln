@@ -432,6 +432,7 @@ function zeige(id){
   if(id==="start") baueStart();
   window.scrollTo(0,0);
 }
+const NEUESTE = () => LEKTIONEN.slice().reverse();   // neueste Lektion zuerst
 function anteilGelernt(lek){
   const n = lek.vokabeln.length;
   const g = lek.vokabeln.filter(v => stat(key(lek,v)).box >= GELERNT).length;
@@ -440,16 +441,16 @@ function anteilGelernt(lek){
 // Reiter: "gemischt" oder eine Lektions-ID
 function baueStart(){
   if(!daten.reiter || (daten.reiter!=="gemischt" && !LEKTIONEN.some(l=>l.id===daten.reiter)))
-    daten.reiter = LEKTIONEN.length ? LEKTIONEN[0].id : "gemischt";
+    daten.reiter = LEKTIONEN.length ? LEKTIONEN[LEKTIONEN.length-1].id : "gemischt";
   if(!daten.gemischt) daten.gemischt = LEKTIONEN.map(l=>l.id);
   document.getElementById("reiter").innerHTML =
-    LEKTIONEN.map(l => `<button class="${daten.reiter===l.id?"aktiv":""}" onclick="waehleReiter('${l.id}')">${l.kurz||l.titel}</button>`).join("")
-    + `<button class="${daten.reiter==="gemischt"?"aktiv":""}" onclick="waehleReiter('gemischt')">Gemischt</button>`;
+    `<button class="${daten.reiter==="gemischt"?"aktiv":""}" onclick="waehleReiter('gemischt')">Gemischt</button>`
+    + NEUESTE().map(l => `<button class="${daten.reiter===l.id?"aktiv":""}" onclick="waehleReiter('${l.id}')">${l.kurz||l.titel}</button>`).join("");
   const inhalt = document.getElementById("reiterInhalt");
   if(daten.reiter === "gemischt"){
     inhalt.innerHTML = `<div class="karte"><h2>Alle Lektionen gemischt</h2>
       <p class="klein">Häkchen weg = Lektion bleibt draußen.</p>` +
-      LEKTIONEN.map(l => { const a = anteilGelernt(l);
+      NEUESTE().map(l => { const a = anteilGelernt(l);
         return `<div class="lektion"><input type="checkbox" id="cb_${l.id}" ${daten.gemischt.includes(l.id)?"checked":""} onchange="gemischtGeaendert()">
           <label for="cb_${l.id}"><div class="name">${l.titel}</div><div class="klein">${a.n} Wörter, ${a.g} gelernt</div>
           <div class="balken"><div style="width:${a.p}%"></div></div></label></div>`; }).join("") + `</div>`;
@@ -463,10 +464,11 @@ function baueStart(){
         return `<div class="zeile"><span style="font-family:Georgia,serif">${v.la}${v.info?` <span class="klein">${v.info}</span>`:""}</span><span style="text-align:right">${deText(v)} ${b>=GELERNT?"✓":""}</span></div>`; }).join("") +
       `</details></div>`;
   }
-  aktualisiereKnoepfe();
+  aktualisiereKnoepfe(); reiterSichtbar();
   speichernLokal();
 }
 function waehleReiter(id){ daten.reiter = id; baueStart(); }
+function reiterSichtbar(){ const a = document.querySelector("#reiter button.aktiv"); if(a) a.scrollIntoView({ inline:"center", block:"nearest" }); }
 function gemischtGeaendert(){
   daten.gemischt = LEKTIONEN.filter(l => document.getElementById("cb_"+l.id)?.checked).map(l=>l.id);
   speichernLokal(); aktualisiereKnoepfe();
@@ -586,7 +588,7 @@ function zeigeFortschritt(){
   const n = localStorage.getItem("latein-name") || ""; document.getElementById("kontoName").textContent = n.charAt(0).toUpperCase()+n.slice(1);
   document.getElementById("syncStatus").textContent = syncStatus +
     (daten.gesichert ? " (" + datum(daten.gesichert) + ")" : "");
-  document.getElementById("fsLektionen").innerHTML = LEKTIONEN.map(l => {
+  document.getElementById("fsLektionen").innerHTML = NEUESTE().map(l => {
     const a = anteilGelernt(l);
     return `<div class="zeile" style="display:block"><div style="display:flex;justify-content:space-between">
       <span>${l.titel}</span><b>${a.p} %</b></div><div class="balken"><div style="width:${a.p}%"></div></div>
